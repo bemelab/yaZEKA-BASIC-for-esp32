@@ -2040,7 +2040,7 @@ void executeNextBasicLine() {
     }
     break;
   }
-  
+  // Note: CMD_RETURN is also handled in the IF statement for inline execution
   case CMD_RETURN: {
     if (gosubStackPtr < 0) {
       Serial.println("RETURN without GOSUB!");

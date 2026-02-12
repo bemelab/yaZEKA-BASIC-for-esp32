@@ -1,14 +1,15 @@
 // ================================================================================
-// yaZEKA BASIC INTERPRETER v1.18
+// yaZEKA BASIC INTERPRETER v1.19
 // "Your Advanced Zero-Error Kernel Architecture"
 // ================================================================================
+// Version 1.19 - String variables and CPC string functions
 // Version 1.18 - Tokenized postfix evaluation, CR/LF line input, optimized IF
 // Version 1.17 - Variable index caching for faster variable access
 // Version 1.16 - Simple command token lookup (switch instead of if-else)
 // Version 1.14 - Expression caching, MILLIS
 // ================================================================================
 
-#define YAZEKA_VERSION "1.18"
+#define YAZEKA_VERSION "1.19"
 
 #include <Arduino.h>
 #include <math.h>
@@ -119,6 +120,8 @@ enum PostfixTokenType : uint8_t {
   PT_RAD_CONV, PT_DEG_CONV,  // Conversions
   // Two-argument functions
   PT_MIN, PT_MAX, PT_HYPOT, PT_ATAN2, PT_ATAN2D, PT_POW_FUNC,
+  // String functions that return numbers
+  PT_LEN, PT_ASC, PT_VAL, PT_INSTR,
   // Array access
   PT_GET1, PT_GET2, PT_GET3,
   PT_END  // End of expression marker
@@ -214,21 +217,31 @@ uint8_t funcNameToToken(const String& name) {
 // Global Variables for BASIC Interpreter
 // =================================================================
 // Variable System - supports up to 100 variables with 8-char names
+// String variables end with $ (e.g., A$, NAME$)
 // =================================================================
 #define MAX_VARIABLES 100
 #define MAX_VAR_NAME_LEN 8
 #define MAX_DIMENSIONS 3
+#define MAX_STRING_LEN 255
 
 struct Variable {
   String name;
   double value;
+  String strValue;
   double* arrayData;
-  int dims[MAX_DIMENSIONS];  // Size of each dimension
-  int numDims;               // Number of dimensions (0=scalar, 1-3=array)
-  int totalSize;             // Total elements
+  String* strArrayData;
+  int dims[MAX_DIMENSIONS];
+  int numDims;
+  int totalSize;
+  bool isString;
 };
 Variable variables[MAX_VARIABLES];
 int variableCount = 0;
+
+// String variable storage (separate for efficiency)
+#define MAX_STRING_VARS 50
+String stringVars[MAX_STRING_VARS];
+int stringVarCount = 0;
 
 // =================================================================
 // VARIABLE INDEX CACHE - for fast repeated access
@@ -284,6 +297,7 @@ int    programSize = 0;
 enum ProgramState { IDLE, RUNNING, AWAIT_INPUT };
 ProgramState programState = IDLE;
 int pc = 0;
+bool jumped = false;  // Global flag for jump detection
 int awaitingInputForVarIndex = -1;
 String awaitingInputVarName = "";
 String inputBuffer = "";
@@ -342,12 +356,15 @@ int whileLoopStackPtr = -1;
 
 // --- Forward Declarations & Helper Functions ---
 void newProgram(); void listProgram(); void startProgram(); void executeNextBasicLine(); void processInput(String input); void executeImmediate(String line); void breakProgram();
+extern bool isRadiansMode;  // Forward declaration
 
-// Check if string is a valid variable name (starts with letter, alphanumeric, max 8 chars)
+// Check if string is a valid variable name (starts with letter, alphanumeric, max 8 chars, may end with $)
 bool isValidVarName(String name) {
-  if (name.length() == 0 || name.length() > MAX_VAR_NAME_LEN) return false;
+  if (name.length() == 0 || name.length() > MAX_VAR_NAME_LEN + 1) return false;
   if (!isAlpha(name.charAt(0))) return false;
-  for (int i = 1; i < name.length(); i++) {
+  int len = name.length();
+  if (name.endsWith("$")) len--;
+  for (int i = 1; i < len; i++) {
     if (!isalnum(name.charAt(i))) return false;
   }
   return true;
@@ -366,12 +383,15 @@ int getOrCreateVariable(String name) {
   idx = variableCount;
   variables[idx].name = name;
   variables[idx].value = 0;
+  variables[idx].strValue = "";
   variables[idx].arrayData = NULL;
+  variables[idx].strArrayData = NULL;
   variables[idx].totalSize = 0;
   variables[idx].numDims = 0;
   variables[idx].dims[0] = 0;
   variables[idx].dims[1] = 0;
   variables[idx].dims[2] = 0;
+  variables[idx].isString = name.endsWith("$");
   variableCount++;
   
   // Add to cache
@@ -395,7 +415,6 @@ double getVariableValue(String name) {
   name.toUpperCase();
   int idx = findVariableFast(name);
   if (idx >= 0) return variables[idx].value;
-  // Not found - create it
   idx = getOrCreateVariable(name);
   if (idx >= 0) return variables[idx].value;
   return 0;
@@ -409,9 +428,327 @@ void setVariableValue(String name, double value) {
     variables[idx].value = value;
     return;
   }
-  // Not found - create it
   idx = getOrCreateVariable(name);
   if (idx >= 0) variables[idx].value = value;
+}
+
+// Get string variable value
+String getStringValue(String name) {
+  name.toUpperCase();
+  int idx = findVariableFast(name);
+  if (idx >= 0) return variables[idx].strValue;
+  idx = getOrCreateVariable(name);
+  if (idx >= 0) return variables[idx].strValue;
+  return "";
+}
+
+// Set string variable value
+void setStringValue(String name, String value) {
+  name.toUpperCase();
+  int idx = findVariableFast(name);
+  if (idx >= 0) {
+    variables[idx].strValue = value;
+    variables[idx].isString = true;
+    return;
+  }
+  idx = getOrCreateVariable(name);
+  if (idx >= 0) {
+    variables[idx].strValue = value;
+    variables[idx].isString = true;
+  }
+}
+
+// =================================================================
+// CPC BASIC STRING FUNCTIONS
+// =================================================================
+// LEFT$(s$, n) - leftmost n characters
+String strLEFT(String s, int n) {
+  if (n <= 0) return "";
+  if (n >= (int)s.length()) return s;
+  return s.substring(0, n);
+}
+
+// RIGHT$(s$, n) - rightmost n characters
+String strRIGHT(String s, int n) {
+  if (n <= 0) return "";
+  if (n >= (int)s.length()) return s;
+  return s.substring(s.length() - n);
+}
+
+// MID$(s$, start, len) - substring (1-based index like CPC)
+String strMID(String s, int start, int len = -1) {
+  if (start < 1) start = 1;
+  start--;  // Convert to 0-based
+  if (start >= (int)s.length()) return "";
+  if (len < 0) return s.substring(start);
+  return s.substring(start, start + len);
+}
+
+// LEN(s$) - string length
+int strLEN(String s) {
+  return s.length();
+}
+
+// ASC(s$) - ASCII code of first character
+int strASC(String s) {
+  if (s.length() == 0) return 0;
+  return (int)s.charAt(0);
+}
+
+// CHR$(n) - character from ASCII code
+String strCHR(int n) {
+  if (n < 0 || n > 255) return "";
+  char c = (char)n;
+  return String(c);
+}
+
+// VAL(s$) - convert string to number
+double strVAL(String s) {
+  s.trim();
+  return s.toDouble();
+}
+
+// STR$(n) - convert number to string
+String strSTR(double n) {
+  if (n == floor(n) && fabs(n) < 1e9) {
+    return String((long)n);
+  }
+  return String(n, 6);
+}
+
+// INSTR(s$, search$) or INSTR(start, s$, search$) - find substring (1-based)
+int strINSTR(String s, String search, int start = 1) {
+  if (start < 1) start = 1;
+  start--;  // Convert to 0-based
+  int pos = s.indexOf(search, start);
+  return (pos < 0) ? 0 : pos + 1;  // Return 1-based or 0 if not found
+}
+
+// UPPER$(s$) - convert to uppercase
+String strUPPER(String s) {
+  s.toUpperCase();
+  return s;
+}
+
+// LOWER$(s$) - convert to lowercase
+String strLOWER(String s) {
+  s.toLowerCase();
+  return s;
+}
+
+// STRING$(n, char$) or STRING$(n, code) - repeat character
+String strSTRING(int n, String c) {
+  if (n <= 0) return "";
+  String result = "";
+  char ch = (c.length() > 0) ? c.charAt(0) : ' ';
+  for (int i = 0; i < n; i++) result += ch;
+  return result;
+}
+
+// SPACE$(n) - n spaces
+String strSPACE(int n) {
+  if (n <= 0) return "";
+  String result = "";
+  for (int i = 0; i < n; i++) result += ' ';
+  return result;
+}
+
+// HEX$(n) - convert to hexadecimal string
+String strHEX(int n) {
+  return String(n, HEX);
+}
+
+// BIN$(n) - convert to binary string
+String strBIN(int n) {
+  return String(n, BIN);
+}
+
+// Parse string expression (handles concatenation with +)
+String evalStringExpr(String expr);
+
+// Check if expression is a string expression - FAST version
+bool isStringExpr(const String& expr) {
+  if (expr.length() == 0) return false;
+  char c = expr.charAt(0);
+  // Quick check: string literal
+  if (c == '"') return true;
+  // Quick check: ends with $ (string variable or function)
+  if (expr.endsWith("$")) return true;
+  // Only check function names if starts with valid letter
+  if (c == 'C' || c == 'c' || c == 'L' || c == 'l' || c == 'R' || c == 'r' ||
+      c == 'M' || c == 'm' || c == 'S' || c == 's' || c == 'U' || c == 'u' ||
+      c == 'H' || c == 'h' || c == 'B' || c == 'b') {
+    String uExpr = expr;
+    uExpr.toUpperCase();
+    if (uExpr.startsWith("CHR$") || uExpr.startsWith("LEFT$") || 
+        uExpr.startsWith("RIGHT$") || uExpr.startsWith("MID$") ||
+        uExpr.startsWith("STR$") || uExpr.startsWith("UPPER$") ||
+        uExpr.startsWith("LOWER$") || uExpr.startsWith("STRING$") ||
+        uExpr.startsWith("SPACE$") || uExpr.startsWith("HEX$") ||
+        uExpr.startsWith("BIN$")) return true;
+  }
+  return false;
+}
+
+// Extract function arguments from parentheses
+String extractArgs(String expr, int start) {
+  int depth = 0;
+  int argStart = -1;
+  for (int i = start; i < (int)expr.length(); i++) {
+    if (expr.charAt(i) == '(') {
+      if (depth == 0) argStart = i + 1;
+      depth++;
+    } else if (expr.charAt(i) == ')') {
+      depth--;
+      if (depth == 0) {
+        return expr.substring(argStart, i);
+      }
+    }
+  }
+  return "";
+}
+
+// Evaluate a single string term (no + operator)
+String evalStringTerm(String expr) {
+  expr.trim();
+  
+  // String literal
+  if (expr.startsWith("\"") && expr.endsWith("\"")) {
+    return expr.substring(1, expr.length() - 1);
+  }
+  
+  String uExpr = expr;
+  uExpr.toUpperCase();
+  
+  // CHR$(n)
+  if (uExpr.startsWith("CHR$(")) {
+    String args = extractArgs(expr, 4);
+    return strCHR((int)evalExprFast(args, isRadiansMode));
+  }
+  
+  // LEFT$(s$, n)
+  if (uExpr.startsWith("LEFT$(")) {
+    String args = extractArgs(expr, 5);
+    int comma = args.indexOf(',');
+    if (comma > 0) {
+      String s = evalStringExpr(args.substring(0, comma));
+      int n = (int)evalExprFast(args.substring(comma + 1), isRadiansMode);
+      return strLEFT(s, n);
+    }
+  }
+  
+  // RIGHT$(s$, n)
+  if (uExpr.startsWith("RIGHT$(")) {
+    String args = extractArgs(expr, 6);
+    int comma = args.indexOf(',');
+    if (comma > 0) {
+      String s = evalStringExpr(args.substring(0, comma));
+      int n = (int)evalExprFast(args.substring(comma + 1), isRadiansMode);
+      return strRIGHT(s, n);
+    }
+  }
+  
+  // MID$(s$, start) or MID$(s$, start, len)
+  if (uExpr.startsWith("MID$(")) {
+    String args = extractArgs(expr, 4);
+    int comma1 = args.indexOf(',');
+    if (comma1 > 0) {
+      String s = evalStringExpr(args.substring(0, comma1));
+      String rest = args.substring(comma1 + 1);
+      int comma2 = rest.indexOf(',');
+      if (comma2 > 0) {
+        int start = (int)evalExprFast(rest.substring(0, comma2), isRadiansMode);
+        int len = (int)evalExprFast(rest.substring(comma2 + 1), isRadiansMode);
+        return strMID(s, start, len);
+      } else {
+        int start = (int)evalExprFast(rest, isRadiansMode);
+        return strMID(s, start);
+      }
+    }
+  }
+  
+  // STR$(n)
+  if (uExpr.startsWith("STR$(")) {
+    String args = extractArgs(expr, 4);
+    return strSTR(evalExprFast(args, isRadiansMode));
+  }
+  
+  // UPPER$(s$)
+  if (uExpr.startsWith("UPPER$(")) {
+    String args = extractArgs(expr, 6);
+    return strUPPER(evalStringExpr(args));
+  }
+  
+  // LOWER$(s$)
+  if (uExpr.startsWith("LOWER$(")) {
+    String args = extractArgs(expr, 6);
+    return strLOWER(evalStringExpr(args));
+  }
+  
+  // STRING$(n, char$)
+  if (uExpr.startsWith("STRING$(")) {
+    String args = extractArgs(expr, 7);
+    int comma = args.indexOf(',');
+    if (comma > 0) {
+      int n = (int)evalExprFast(args.substring(0, comma), isRadiansMode);
+      String c = evalStringExpr(args.substring(comma + 1));
+      return strSTRING(n, c);
+    }
+  }
+  
+  // SPACE$(n)
+  if (uExpr.startsWith("SPACE$(")) {
+    String args = extractArgs(expr, 6);
+    return strSPACE((int)evalExprFast(args, isRadiansMode));
+  }
+  
+  // HEX$(n)
+  if (uExpr.startsWith("HEX$(")) {
+    String args = extractArgs(expr, 4);
+    return strHEX((int)evalExprFast(args, isRadiansMode));
+  }
+  
+  // BIN$(n)
+  if (uExpr.startsWith("BIN$(")) {
+    String args = extractArgs(expr, 4);
+    return strBIN((int)evalExprFast(args, isRadiansMode));
+  }
+  
+  // String variable (ends with $)
+  if (expr.endsWith("$")) {
+    return getStringValue(expr);
+  }
+  
+  return expr;
+}
+
+// Evaluate string expression with + concatenation
+String evalStringExpr(String expr) {
+  expr.trim();
+  if (expr.length() == 0) return "";
+  
+  String result = "";
+  int start = 0;
+  bool inQuote = false;
+  int parenDepth = 0;
+  
+  for (int i = 0; i <= (int)expr.length(); i++) {
+    char c = (i < (int)expr.length()) ? expr.charAt(i) : '+';
+    
+    if (c == '"') inQuote = !inQuote;
+    else if (!inQuote && c == '(') parenDepth++;
+    else if (!inQuote && c == ')') parenDepth--;
+    else if (!inQuote && parenDepth == 0 && c == '+') {
+      String term = expr.substring(start, i);
+      term.trim();
+      if (term.length() > 0) {
+        result += evalStringTerm(term);
+      }
+      start = i + 1;
+    }
+  }
+  
+  return result;
 }
 
 // Calculate linear index from multi-dimensional indices
@@ -721,7 +1058,8 @@ bool Calculator::isFunc(String t) {
                      "SINH", "COSH", "TANH", "ASINH", "ACOSH", "ATANH", "LN", "LOG", "EXP", 
                      "SQRT", "SQR", "RAD", "DEG", "ABS", "FLOOR", "CEIL", "ROUND",
                      "RND", "INT", "SGN", "MIN", "MAX", "NOT", "ATN", "FIX", "FRAC",
-                     "FACT", "HYPOT", "ATAN2", "ATAN2D", "LOG2", "POW", "MILLIS"};
+                     "FACT", "HYPOT", "ATAN2", "ATAN2D", "LOG2", "POW", "MILLIS",
+                     "LEN", "ASC", "VAL", "INSTR"};
   for (const char* i : f) {
     if (t.equalsIgnoreCase(i)) return true;
   }
@@ -1390,12 +1728,62 @@ int getCompiledExprIndex(const String& expr) {
 
 // Fast expression evaluation (uses compiled if available)
 double evalExprFast(const String& expr, bool isRad) {
+  // Quick check: only process string functions if expression might contain them
+  // Check first char - string functions start with L, A, V, I
+  char firstChar = expr.charAt(0);
+  if (firstChar == 'L' || firstChar == 'l' || 
+      firstChar == 'A' || firstChar == 'a' ||
+      firstChar == 'V' || firstChar == 'v' ||
+      firstChar == 'I' || firstChar == 'i') {
+    String ue = expr;
+    ue.toUpperCase();
+    
+    if (ue.startsWith("LEN(")) {
+      String args = extractArgs(expr, 3);
+      String s = evalStringExpr(args);
+      return (double)s.length();
+    }
+    if (ue.startsWith("ASC(")) {
+      String args = extractArgs(expr, 3);
+      String s = evalStringExpr(args);
+      return (s.length() > 0) ? (double)s.charAt(0) : 0;
+    }
+    if (ue.startsWith("VAL(")) {
+      String args = extractArgs(expr, 3);
+      String s = evalStringExpr(args);
+      s.trim();
+      return s.toDouble();
+    }
+    if (ue.startsWith("INSTR(")) {
+      String args = extractArgs(expr, 5);
+      int comma1 = -1;
+      int depth = 0;
+      bool inQ = false;
+      for (int i = 0; i < (int)args.length(); i++) {
+        char c = args.charAt(i);
+        if (c == '"') inQ = !inQ;
+        else if (!inQ && c == '(') depth++;
+        else if (!inQ && c == ')') depth--;
+        else if (!inQ && depth == 0 && c == ',') {
+          comma1 = i;
+          break;
+        }
+      }
+      if (comma1 > 0) {
+        String s = evalStringExpr(args.substring(0, comma1));
+        String search = evalStringExpr(args.substring(comma1 + 1));
+        int pos = s.indexOf(search);
+        return (pos < 0) ? 0 : pos + 1;
+      }
+      return 0;
+    }
+  }
+  
   int idx = getCompiledExprIndex(expr);
   if (idx >= 0) {
     return evalCompiledPostfix(compiledExprs[idx], isRad);
   }
-  // Fallback to string version
-  return evalExprFast(expr, isRad);
+  return calculator.evalCached(expr, isRad);
 }
 
 // =================================================================
@@ -1501,49 +1889,377 @@ void startProgram() {
   }
 }
 
+// Execute a single statement (no colon parsing)
+void executeSingleStatement(String line);
+
 void executeNextBasicLine() {
   if (pc >= programSize) {
     programState = IDLE;
     return;
   }
   
+  jumped = false;
+  
   String line = programLines[pc];
   
-  // Handle ' as comment (entire line)
   if (line.startsWith("'")) {
     pc++;
     return;
   }
   
-  // Strip inline comments (REM or ' after statement) - but not in quotes
-  int remPos = -1;
+  // Strip inline comments - but not in quotes
   int apoPos = -1;
   bool inQuote = false;
-  for (int i = 0; i < line.length(); i++) {
+  for (int i = 0; i < (int)line.length(); i++) {
     if (line.charAt(i) == '"') inQuote = !inQuote;
-    if (!inQuote) {
-      if (line.charAt(i) == '\'') {
-        apoPos = i;
-        break;
-      }
-      if (i + 3 < line.length()) {
-        String sub = line.substring(i, i + 4);
-        sub.toUpperCase();
-        if (sub == "REM " || sub == " REM") {
-          remPos = i;
-          break;
-        }
-      }
+    if (!inQuote && line.charAt(i) == '\'') {
+      apoPos = i;
+      break;
     }
   }
-  if (apoPos != -1) line = line.substring(0, apoPos);
-  else if (remPos != -1) line = line.substring(0, remPos);
-  line.trim();
+  if (apoPos != -1) {
+    line = line.substring(0, apoPos);
+    line.trim();
+  }
   
   if (line.length() == 0) {
     pc++;
     return;
   }
+  
+  // Quick checks for special handling
+  bool hasColon = (line.indexOf(':') >= 0);
+  char fc = line.charAt(0);
+  
+  // IF statements with colons need special handling
+  if (hasColon && (fc == 'I' || fc == 'i') && line.length() > 2 &&
+      (line.charAt(1) == 'F' || line.charAt(1) == 'f') &&
+      (line.charAt(2) == ' ' || line.charAt(2) == '(')) {
+    executeSingleStatement(line);
+    if (programState == RUNNING && !jumped) pc++;
+    return;
+  }
+  
+  // Lines with colons need parsing
+  if (hasColon) {
+    int start = 0;
+    while (start < (int)line.length() && programState == RUNNING && !jumped) {
+      int colonPos = -1;
+      inQuote = false;
+      for (int i = start; i < (int)line.length(); i++) {
+        if (line.charAt(i) == '"') inQuote = !inQuote;
+        if (!inQuote && line.charAt(i) == ':') { colonPos = i; break; }
+      }
+      String stmt = (colonPos >= 0) ? line.substring(start, colonPos) : line.substring(start);
+      start = (colonPos >= 0) ? colonPos + 1 : line.length();
+      stmt.trim();
+      if (stmt.length() > 0) executeSingleStatement(stmt);
+    }
+    if (programState == RUNNING && !jumped) pc++;
+    return;
+  }
+  
+  // Simple line - execute directly (fast path like v1.18)
+  String command, args;
+  int firstSpace = line.indexOf(' ');
+  if (firstSpace != -1) {
+    command = line.substring(0, firstSpace);
+    args = line.substring(firstSpace + 1);
+  } else {
+    command = line;
+    args = "";
+  }
+  command.toUpperCase();
+  args.trim();
+  
+  uint8_t cmd = lookupCommand(command);
+  
+  switch (cmd) {
+    case CMD_REM: break;
+    case CMD_RAD: isRadiansMode = true; break;
+    case CMD_DEG: isRadiansMode = false; break;
+    
+    case CMD_RANDOMIZE:
+      if (args.length() > 0) randomSeed((unsigned long)evalExprFast(args, isRadiansMode));
+      else randomSeed(analogRead(0) ^ micros());
+      break;
+      
+    case CMD_END: programState = IDLE; break;
+    
+    case CMD_PRINT: {
+      int i = 0;
+      while (i < (int)args.length()) {
+        String token = "";
+        bool trailingSemicolon = false;
+        int parenDepth = 0;
+        inQuote = false;
+        while (i < (int)args.length()) {
+          char c = args.charAt(i);
+          if (c == '"') { inQuote = !inQuote; token += c; i++; }
+          else if (inQuote) { token += c; i++; }
+          else if (c == '(') { parenDepth++; token += c; i++; }
+          else if (c == ')') { parenDepth--; token += c; i++; }
+          else if (c == ';' && parenDepth == 0) { trailingSemicolon = true; i++; break; }
+          else { token += c; i++; }
+        }
+        token.trim();
+        if (token.length() > 0) {
+          if (token.charAt(0) == '"' || token.indexOf('$') >= 0) {
+            Serial.print(evalStringExpr(token));
+          } else {
+            Serial.print(evalExprFast(token, isRadiansMode), printPrecision);
+          }
+        }
+        if (!trailingSemicolon && i >= (int)args.length()) Serial.println();
+      }
+      break;
+    }
+    
+    case CMD_INPUT: {
+      String prompt = "? ";
+      String varPart = args;
+      if (args.startsWith("\"")) {
+        int endQuote = args.indexOf("\"", 1);
+        if (endQuote != -1) {
+          prompt = args.substring(1, endQuote);
+          int sepPos = endQuote + 1;
+          while (sepPos < (int)args.length() && (args.charAt(sepPos) == ' ' || args.charAt(sepPos) == ';' || args.charAt(sepPos) == ',')) sepPos++;
+          varPart = args.substring(sepPos);
+          varPart.trim();
+        }
+      }
+      String varName = "";
+      for (int i = 0; i < (int)varPart.length(); i++) {
+        char c = varPart.charAt(i);
+        if (isAlpha(c) || (i > 0 && isDigit(c)) || c == '$') varName += c;
+        else break;
+      }
+      varName.toUpperCase();
+      if (varName.length() > 0) {
+        Serial.print(prompt);
+        awaitingInputVarName = varName;
+        programState = AWAIT_INPUT;
+      }
+      break;
+    }
+    
+    case CMD_GOTO: {
+      int newPc = findLineIndex(args.toInt());
+      if (newPc != -1) { pc = newPc; jumped = true; }
+      break;
+    }
+    
+    case CMD_GOSUB: {
+      int targetLine = args.toInt();
+      int targetPc = findLineIndex(targetLine);
+      if (targetPc != -1 && gosubStackPtr < MAX_GOSUB_DEPTH - 1) {
+        gosubStackPtr++;
+        gosubStack[gosubStackPtr] = pc;
+        pc = targetPc;
+        jumped = true;
+      }
+      break;
+    }
+    
+    case CMD_RETURN:
+      if (gosubStackPtr >= 0) {
+        pc = gosubStack[gosubStackPtr];
+        gosubStackPtr--;
+      }
+      break;
+    
+    case CMD_FOR: {
+      String uArgs = args; uArgs.toUpperCase();
+      int eqPos = args.indexOf('=');
+      int toPos = uArgs.indexOf("TO");
+      int stepPos = uArgs.indexOf("STEP");
+      if (eqPos != -1 && toPos != -1) {
+        String varName = args.substring(0, eqPos); varName.trim(); varName.toUpperCase();
+        String startExpr = args.substring(eqPos + 1, toPos);
+        String endExpr, stepExpr;
+        if (stepPos != -1) {
+          endExpr = args.substring(toPos + 2, stepPos);
+          stepExpr = args.substring(stepPos + 4);
+        } else {
+          endExpr = args.substring(toPos + 2);
+          stepExpr = "1";
+        }
+        if (forLoopStackPtr < MAX_LOOP_DEPTH - 1) {
+          forLoopStackPtr++;
+          forLoopStack[forLoopStackPtr].varName = varName;
+          forLoopStack[forLoopStackPtr].endValue = evalExprFast(endExpr, isRadiansMode);
+          forLoopStack[forLoopStackPtr].stepValue = evalExprFast(stepExpr, isRadiansMode);
+          forLoopStack[forLoopStackPtr].returnAddress = pc;
+          setVariableValue(varName, evalExprFast(startExpr, isRadiansMode));
+        }
+      }
+      break;
+    }
+    
+    case CMD_NEXT: {
+      if (forLoopStackPtr >= 0) {
+        String varName = args; varName.trim(); varName.toUpperCase();
+        if (varName.length() == 0 || varName == forLoopStack[forLoopStackPtr].varName) {
+          double currentVal = getVariableValue(forLoopStack[forLoopStackPtr].varName);
+          double step = forLoopStack[forLoopStackPtr].stepValue;
+          double endVal = forLoopStack[forLoopStackPtr].endValue;
+          currentVal += step;
+          setVariableValue(forLoopStack[forLoopStackPtr].varName, currentVal);
+          bool loopDone = (step > 0) ? (currentVal > endVal) : (currentVal < endVal);
+          if (!loopDone) {
+            pc = forLoopStack[forLoopStackPtr].returnAddress;
+            jumped = true;
+          } else {
+            forLoopStackPtr--;
+          }
+        }
+      }
+      break;
+    }
+    
+    case CMD_WHILE: {
+      double condResult = evalExprFast(args, isRadiansMode);
+      if (condResult != 0) {
+        if (whileLoopStackPtr < MAX_LOOP_DEPTH - 1) {
+          whileLoopStackPtr++;
+          whileLoopStack[whileLoopStackPtr].conditionAddress = pc;
+        }
+      } else {
+        int depth = 1;
+        while (pc < programSize - 1 && depth > 0) {
+          pc++;
+          String nextLine = programLines[pc];
+          nextLine.toUpperCase();
+          if (nextLine.startsWith("WHILE")) depth++;
+          else if (nextLine.startsWith("WEND")) depth--;
+        }
+      }
+      break;
+    }
+    
+    case CMD_WEND:
+      if (whileLoopStackPtr >= 0) {
+        pc = whileLoopStack[whileLoopStackPtr].conditionAddress;
+        whileLoopStackPtr--;
+        jumped = true;
+      }
+      break;
+    
+    case CMD_IF: {
+      // Fast path for simple IF condition THEN linenumber
+      String uArgs = args;
+      uArgs.toUpperCase();
+      int thenPos = uArgs.indexOf("THEN");
+      if (thenPos == -1) break;
+      
+      String condStr = args.substring(0, thenPos);
+      condStr.trim();
+      String afterThen = args.substring(thenPos + 4);
+      afterThen.trim();
+      
+      // Quick check: if afterThen is just digits (line number), use fast path
+      bool simpleGoto = true;
+      for (int i = 0; i < (int)afterThen.length(); i++) {
+        if (!isDigit(afterThen.charAt(i))) { simpleGoto = false; break; }
+      }
+      
+      if (simpleGoto && afterThen.length() > 0) {
+        // Simple IF cond THEN linenum
+        double condResult = evalExprFast(condStr, isRadiansMode);
+        if (condResult != 0) {
+          int newPc = findLineIndex(afterThen.toInt());
+          if (newPc != -1) { pc = newPc; jumped = true; }
+        }
+        break;
+      }
+      
+      // Complex IF - use executeSingleStatement
+      executeSingleStatement(line);
+      break;
+    }
+    
+    case CMD_PREC: {
+      int val = args.toInt();
+      if (val < 0) val = 0;
+      if (val > 15) val = 15;
+      printPrecision = val;
+      break;
+    }
+    
+    case CMD_DIM: {
+      int lp = args.indexOf('(');
+      int rp = args.lastIndexOf(')');
+      if (lp != -1 && rp != -1 && rp > lp + 1) {
+        String varName = args.substring(0, lp); varName.trim(); varName.toUpperCase();
+        String dimExpr = args.substring(lp + 1, rp);
+        int d1 = 0, d2 = 0, d3 = 0;
+        int comma1 = dimExpr.indexOf(',');
+        if (comma1 == -1) {
+          d1 = roundToInt(evalExprFast(dimExpr, isRadiansMode));
+          dimArray(varName, d1 + 1);
+        } else {
+          d1 = roundToInt(evalExprFast(dimExpr.substring(0, comma1), isRadiansMode));
+          String rest = dimExpr.substring(comma1 + 1);
+          int comma2 = rest.indexOf(',');
+          if (comma2 == -1) {
+            d2 = roundToInt(evalExprFast(rest, isRadiansMode));
+            dimArray(varName, d1 + 1, d2 + 1);
+          } else {
+            d2 = roundToInt(evalExprFast(rest.substring(0, comma2), isRadiansMode));
+            d3 = roundToInt(evalExprFast(rest.substring(comma2 + 1), isRadiansMode));
+            dimArray(varName, d1 + 1, d2 + 1, d3 + 1);
+          }
+        }
+      }
+      break;
+    }
+    
+    case CMD_LET:
+    default: {
+      String uL = line; uL.toUpperCase();
+      if (uL.startsWith("LET ")) line = line.substring(4);
+      int eqPos = line.indexOf('=');
+      if (eqPos != -1) {
+        String lhs = line.substring(0, eqPos); lhs.trim();
+        String rhs = line.substring(eqPos + 1); rhs.trim();
+        if (lhs.indexOf('(') != -1 && lhs.endsWith(")")) {
+          int lp = lhs.indexOf('(');
+          String varName = lhs.substring(0, lp); varName.trim(); varName.toUpperCase();
+          String idxExpr = lhs.substring(lp + 1, lhs.length() - 1);
+          int commas = 0;
+          for (int i = 0; i < (int)idxExpr.length(); i++) if (idxExpr.charAt(i) == ',') commas++;
+          double value = evalExprFast(rhs, isRadiansMode);
+          if (commas == 0) {
+            setArrayValue(varName, roundToInt(evalExprFast(idxExpr, isRadiansMode)), value);
+          } else if (commas == 1) {
+            int c = idxExpr.indexOf(',');
+            setArrayValue2D(varName, roundToInt(evalExprFast(idxExpr.substring(0, c), isRadiansMode)),
+                           roundToInt(evalExprFast(idxExpr.substring(c + 1), isRadiansMode)), value);
+          } else {
+            int c1 = idxExpr.indexOf(','), c2 = idxExpr.indexOf(',', c1 + 1);
+            setArrayValue3D(varName, roundToInt(evalExprFast(idxExpr.substring(0, c1), isRadiansMode)),
+                           roundToInt(evalExprFast(idxExpr.substring(c1 + 1, c2), isRadiansMode)),
+                           roundToInt(evalExprFast(idxExpr.substring(c2 + 1), isRadiansMode)), value);
+          }
+        } else {
+          String varName = lhs; varName.toUpperCase();
+          if (varName.endsWith("$")) {
+            setStringValue(varName, evalStringExpr(rhs));
+          } else {
+            setVariableValue(varName, evalExprFast(rhs, isRadiansMode));
+          }
+        }
+      }
+      break;
+    }
+  }
+  
+  if (programState == RUNNING && !jumped) pc++;
+}
+
+void executeSingleStatement(String line) {
+  line.trim();
+  if (line.length() == 0) return;
   
   String command, args;
   int firstSpace = line.indexOf(' ');
@@ -1558,7 +2274,6 @@ void executeNextBasicLine() {
   
   command.toUpperCase();
   args.trim();
-  bool jumped = false;
   
   // Use fast token lookup instead of string comparisons
   uint8_t cmd = lookupCommand(command);
@@ -1589,7 +2304,6 @@ void executeNextBasicLine() {
       break;
       
     case CMD_PRINT: {
-      // Parse PRINT arguments respecting parentheses and quotes
       int i = 0;
       while (i < (int)args.length()) {
         String token = "";
@@ -1608,10 +2322,14 @@ void executeNextBasicLine() {
         }
         
         token.trim();
-        if (token.startsWith("\"") && token.endsWith("\"")) {
-          Serial.print(token.substring(1, token.length() - 1));
-        } else if (token.length() > 0) {
-          Serial.print(evalExprFast(token, isRadiansMode), printPrecision);
+        if (token.length() > 0) {
+          // Quick check: if starts with " or contains $, it's a string
+          char fc = token.charAt(0);
+          if (fc == '"' || token.indexOf('$') >= 0) {
+            Serial.print(evalStringExpr(token));
+          } else {
+            Serial.print(evalExprFast(token, isRadiansMode), printPrecision);
+          }
         }
         if (!trailingSemicolon && i >= (int)args.length()) {
           Serial.println();
@@ -1638,8 +2356,13 @@ void executeNextBasicLine() {
       }
       
       String varName = "";
-      for (int i = 0; i < (int)varPart.length() && (isAlpha(varPart.charAt(i)) || (i > 0 && isDigit(varPart.charAt(i)))); i++) {
-        varName += varPart.charAt(i);
+      for (int ii = 0; ii < (int)varPart.length(); ii++) {
+        char c = varPart.charAt(ii);
+        if (isAlpha(c) || (ii > 0 && isDigit(c)) || c == '$') {
+          varName += c;
+        } else {
+          break;
+        }
       }
       varName.toUpperCase();
       
@@ -1712,12 +2435,12 @@ void executeNextBasicLine() {
     String afterThen = args.substring(thenPos + 4);
     afterThen.trim();
     
-    // Find ELSE (but not inside quotes)
+    // Find ELSE (but not inside quotes or after colon)
     int elsePos = -1;
     bool inQuote = false;
     String uAfterThen = afterThen;
     uAfterThen.toUpperCase();
-    for (int i = 0; i < uAfterThen.length() - 3; i++) {
+    for (int i = 0; i < (int)uAfterThen.length() - 3; i++) {
       if (afterThen.charAt(i) == '"') inQuote = !inQuote;
       if (!inQuote && uAfterThen.substring(i, i + 4) == "ELSE") {
         elsePos = i;
@@ -1736,17 +2459,15 @@ void executeNextBasicLine() {
       elsePart = "";
     }
     
-    // Evaluate condition as expression (supports AND, OR, XOR, comparisons)
     double condResult = evalExprFast(condStr, isRadiansMode);
     bool conditionMet = (condResult != 0);
     
-    // Determine which part to execute
     String execPart = conditionMet ? thenPart : elsePart;
     
     if (execPart.length() > 0) {
       // Check if it's a line number (GOTO)
       bool isLineNum = true;
-      for (int i = 0; i < execPart.length(); i++) {
+      for (int i = 0; i < (int)execPart.length(); i++) {
         if (!isDigit(execPart.charAt(i))) {
           isLineNum = false;
           break;
@@ -1754,7 +2475,6 @@ void executeNextBasicLine() {
       }
       
       if (isLineNum) {
-        // GOTO line number
         int targetLine = execPart.toInt();
         int newPc = findLineIndex(targetLine);
         if (newPc != -1) {
@@ -1762,148 +2482,139 @@ void executeNextBasicLine() {
           jumped = true;
         }
       } else {
-        // Execute as statement - recursively call executeNextBasicLine logic
-        // Store the statement temporarily and process it
-        String tempLine = execPart;
-        String tempCommand, tempArgs;
-        
-        // Parse command
-        tempLine.trim();
-        String uTempLine = tempLine;
-        uTempLine.toUpperCase();
-        
-        int spacePos = tempLine.indexOf(' ');
-        if (spacePos != -1) {
-          tempCommand = uTempLine.substring(0, spacePos);
-          tempArgs = tempLine.substring(spacePos + 1);
-        } else {
-          tempCommand = uTempLine;
-          tempArgs = "";
-        }
-        
-        // Handle common statements
-        if (tempCommand == "PRINT") {
-          // Execute PRINT
-          int i = 0;
-          while (i < tempArgs.length()) {
-            String token = "";
-            bool inQ = false;
-            int parenDepth = 0;
-            bool trailingSemicolon = false;
-            
-            while (i < tempArgs.length()) {
-              char c = tempArgs.charAt(i);
-              if (c == '"') {
-                inQ = !inQ;
-                token += c;
-                i++;
-              } else if (inQ) {
-                token += c;
-                i++;
-              } else if (c == '(') {
-                parenDepth++;
-                token += c;
-                i++;
-              } else if (c == ')') {
-                parenDepth--;
-                token += c;
-                i++;
-              } else if (c == ';' && parenDepth == 0) {
-                trailingSemicolon = true;
-                i++;
-                break;
-              } else {
-                token += c;
-                i++;
+        // Execute all colon-separated statements
+        int start = 0;
+        while (start < (int)execPart.length()) {
+          // Find next colon not in quotes
+          int colonPos = -1;
+          inQuote = false;
+          for (int i = start; i < (int)execPart.length(); i++) {
+            if (execPart.charAt(i) == '"') inQuote = !inQuote;
+            if (!inQuote && execPart.charAt(i) == ':') {
+              colonPos = i;
+              break;
+            }
+          }
+          
+          String stmt;
+          if (colonPos >= 0) {
+            stmt = execPart.substring(start, colonPos);
+            start = colonPos + 1;
+          } else {
+            stmt = execPart.substring(start);
+            start = execPart.length();
+          }
+          stmt.trim();
+          if (stmt.length() == 0) continue;
+          
+          // Parse and execute single statement
+          String tempCommand, tempArgs;
+          String uStmt = stmt;
+          uStmt.toUpperCase();
+          
+          int spacePos = stmt.indexOf(' ');
+          if (spacePos != -1) {
+            tempCommand = uStmt.substring(0, spacePos);
+            tempArgs = stmt.substring(spacePos + 1);
+          } else {
+            tempCommand = uStmt;
+            tempArgs = "";
+          }
+          tempArgs.trim();
+          
+          if (tempCommand == "PRINT") {
+            int ii = 0;
+            while (ii < (int)tempArgs.length()) {
+              String token = "";
+              bool inQ = false;
+              int parenDepth = 0;
+              bool trailingSemicolon = false;
+              
+              while (ii < (int)tempArgs.length()) {
+                char c = tempArgs.charAt(ii);
+                if (c == '"') { inQ = !inQ; token += c; ii++; }
+                else if (inQ) { token += c; ii++; }
+                else if (c == '(') { parenDepth++; token += c; ii++; }
+                else if (c == ')') { parenDepth--; token += c; ii++; }
+                else if (c == ';' && parenDepth == 0) { trailingSemicolon = true; ii++; break; }
+                else { token += c; ii++; }
+              }
+              
+              token.trim();
+              if (token.length() > 0) {
+                char fc = token.charAt(0);
+                if (fc == '"' || token.indexOf('$') >= 0) {
+                  Serial.print(evalStringExpr(token));
+                } else {
+                  Serial.print(evalExprFast(token, isRadiansMode), printPrecision);
+                }
+              }
+              if (!trailingSemicolon && ii >= (int)tempArgs.length()) {
+                Serial.println();
               }
             }
-            
-            token.trim();
-            if (token.startsWith("\"") && token.endsWith("\"")) {
-              Serial.print(token.substring(1, token.length() - 1));
-            } else if (token.length() > 0) {
-              Serial.print(evalExprFast(token, isRadiansMode), printPrecision);
+          }
+          else if (tempCommand == "GOTO") {
+            int targetLine = tempArgs.toInt();
+            int newPc = findLineIndex(targetLine);
+            if (newPc != -1) {
+              pc = newPc;
+              jumped = true;
             }
-            if (!trailingSemicolon && i >= tempArgs.length()) {
-              Serial.println();
+            break;  // Stop processing after GOTO
+          }
+          else if (tempCommand == "GOSUB") {
+            int targetLine = tempArgs.toInt();
+            int targetPc = findLineIndex(targetLine);
+            if (targetPc != -1 && gosubStackPtr < MAX_GOSUB_DEPTH - 1) {
+              gosubStackPtr++;
+              gosubStack[gosubStackPtr] = pc;
+              pc = targetPc;
+              jumped = true;
             }
+            break;
           }
-        }
-        else if (tempCommand == "GOTO") {
-          int targetLine = tempArgs.toInt();
-          int newPc = findLineIndex(targetLine);
-          if (newPc != -1) {
-            pc = newPc;
-            jumped = true;
+          else if (tempCommand == "RETURN") {
+            if (gosubStackPtr >= 0) {
+              pc = gosubStack[gosubStackPtr];
+              gosubStackPtr--;
+              jumped = true;
+            }
+            break;
           }
-        }
-        else if (tempCommand == "GOSUB") {
-          int targetLine = tempArgs.toInt();
-          int targetPc = findLineIndex(targetLine);
-          if (targetPc != -1 && gosubStackPtr < MAX_GOSUB_DEPTH - 1) {
-            gosubStackPtr++;
-            gosubStack[gosubStackPtr] = pc;
-            pc = targetPc;
-            jumped = true;
+          else if (tempCommand == "END") {
+            programState = IDLE;
+            break;
           }
-        }
-        else if (tempCommand == "RETURN") {
-          if (gosubStackPtr >= 0) {
-            pc = gosubStack[gosubStackPtr];
-            gosubStackPtr--;
-          }
-        }
-        else if (tempCommand == "END") {
-          programState = IDLE;
-        }
-        else {
-          // Try variable assignment
-          int eqPos = tempLine.indexOf('=');
-          if (eqPos != -1 && isAlpha(tempLine.charAt(0))) {
-            char beforeEq = (eqPos > 0) ? tempLine.charAt(eqPos - 1) : ' ';
-            if (beforeEq != '<' && beforeEq != '>' && beforeEq != '!') {
-              String lhs = tempLine.substring(0, eqPos);
-              lhs.trim();
-              String rhs = tempLine.substring(eqPos + 1);
-              rhs.trim();
-              
-              if (lhs.indexOf('(') != -1 && lhs.endsWith(")")) {
-                // Array assignment
-                int lp = lhs.indexOf('(');
-                int rp = lhs.lastIndexOf(')');
-                String varName = lhs.substring(0, lp);
-                varName.trim();
-                varName.toUpperCase();
-                String idxExpr = lhs.substring(lp + 1, rp);
-                double value = evalExprFast(rhs, isRadiansMode);
+          else {
+            // Variable assignment
+            int eqPos = stmt.indexOf('=');
+            if (eqPos != -1 && isAlpha(stmt.charAt(0))) {
+              char beforeEq = (eqPos > 0) ? stmt.charAt(eqPos - 1) : ' ';
+              if (beforeEq != '<' && beforeEq != '>' && beforeEq != '!') {
+                String lhs = stmt.substring(0, eqPos);
+                lhs.trim();
+                String rhs = stmt.substring(eqPos + 1);
+                rhs.trim();
                 
-                int commaCount = 0;
-                for (int ci = 0; ci < idxExpr.length(); ci++) {
-                  if (idxExpr.charAt(ci) == ',') commaCount++;
-                }
-                
-                if (commaCount == 0) {
+                if (lhs.indexOf('(') != -1 && lhs.endsWith(")")) {
+                  int lp = lhs.indexOf('(');
+                  int rp = lhs.lastIndexOf(')');
+                  String varName = lhs.substring(0, lp);
+                  varName.trim();
+                  varName.toUpperCase();
+                  String idxExpr = lhs.substring(lp + 1, rp);
+                  double value = evalExprFast(rhs, isRadiansMode);
                   int i1 = roundToInt(evalExprFast(idxExpr, isRadiansMode));
                   setArrayValue(varName, i1, value);
-                } else if (commaCount == 1) {
-                  int comma = idxExpr.indexOf(',');
-                  int i1 = roundToInt(calculator.evaluatePostfix(calculator.toPostfix(idxExpr.substring(0, comma)), isRadiansMode));
-                  int i2 = roundToInt(calculator.evaluatePostfix(calculator.toPostfix(idxExpr.substring(comma + 1)), isRadiansMode));
-                  setArrayValue2D(varName, i1, i2, value);
-                } else if (commaCount == 2) {
-                  int comma1 = idxExpr.indexOf(',');
-                  int comma2 = idxExpr.indexOf(',', comma1 + 1);
-                  int i1 = roundToInt(calculator.evaluatePostfix(calculator.toPostfix(idxExpr.substring(0, comma1)), isRadiansMode));
-                  int i2 = roundToInt(calculator.evaluatePostfix(calculator.toPostfix(idxExpr.substring(comma1 + 1, comma2)), isRadiansMode));
-                  int i3 = roundToInt(calculator.evaluatePostfix(calculator.toPostfix(idxExpr.substring(comma2 + 1)), isRadiansMode));
-                  setArrayValue3D(varName, i1, i2, i3, value);
-                }
-              } else {
-                // Simple variable
-                String varName = lhs;
-                varName.toUpperCase();
-                if (isValidVarName(varName)) {
-                  setVariableValue(varName, evalExprFast(rhs, isRadiansMode));
+                } else {
+                  String varName = lhs;
+                  varName.toUpperCase();
+                  if (varName.endsWith("$")) {
+                    setStringValue(varName, evalStringExpr(rhs));
+                  } else {
+                    setVariableValue(varName, evalExprFast(rhs, isRadiansMode));
+                  }
                 }
               }
             }
@@ -2040,7 +2751,7 @@ void executeNextBasicLine() {
     }
     break;
   }
-  // Note: CMD_RETURN is also handled in the IF statement for inline execution
+  
   case CMD_RETURN: {
     if (gosubStackPtr < 0) {
       Serial.println("RETURN without GOSUB!");
@@ -2054,7 +2765,6 @@ void executeNextBasicLine() {
   
   case CMD_LET:
   default: {
-    // Variable assignment
     String uLine = line;
     uLine.toUpperCase();
     if (uLine.startsWith("LET ")) {
@@ -2079,29 +2789,25 @@ void executeNextBasicLine() {
           String idxExpr = lhs.substring(lp + 1, rp);
           double value = evalExprFast(rhs, isRadiansMode);
           
-          // Count commas to determine dimensions
           int commaCount = 0;
-          for (int ci = 0; ci < idxExpr.length(); ci++) {
+          for (int ci = 0; ci < (int)idxExpr.length(); ci++) {
             if (idxExpr.charAt(ci) == ',') commaCount++;
           }
           
           if (commaCount == 0) {
-            // 1D
             int i1 = roundToInt(evalExprFast(idxExpr, isRadiansMode));
             setArrayValue(varName, i1, value);
           } else if (commaCount == 1) {
-            // 2D
             int comma = idxExpr.indexOf(',');
-            int i1 = roundToInt(calculator.evaluatePostfix(calculator.toPostfix(idxExpr.substring(0, comma)), isRadiansMode));
-            int i2 = roundToInt(calculator.evaluatePostfix(calculator.toPostfix(idxExpr.substring(comma + 1)), isRadiansMode));
+            int i1 = roundToInt(evalExprFast(idxExpr.substring(0, comma), isRadiansMode));
+            int i2 = roundToInt(evalExprFast(idxExpr.substring(comma + 1), isRadiansMode));
             setArrayValue2D(varName, i1, i2, value);
           } else if (commaCount == 2) {
-            // 3D
             int comma1 = idxExpr.indexOf(',');
             int comma2 = idxExpr.indexOf(',', comma1 + 1);
-            int i1 = roundToInt(calculator.evaluatePostfix(calculator.toPostfix(idxExpr.substring(0, comma1)), isRadiansMode));
-            int i2 = roundToInt(calculator.evaluatePostfix(calculator.toPostfix(idxExpr.substring(comma1 + 1, comma2)), isRadiansMode));
-            int i3 = roundToInt(calculator.evaluatePostfix(calculator.toPostfix(idxExpr.substring(comma2 + 1)), isRadiansMode));
+            int i1 = roundToInt(evalExprFast(idxExpr.substring(0, comma1), isRadiansMode));
+            int i2 = roundToInt(evalExprFast(idxExpr.substring(comma1 + 1, comma2), isRadiansMode));
+            int i3 = roundToInt(evalExprFast(idxExpr.substring(comma2 + 1), isRadiansMode));
             setArrayValue3D(varName, i1, i2, i3, value);
           }
         }
@@ -2109,7 +2815,10 @@ void executeNextBasicLine() {
         // Simple variable assignment
         String varName = lhs;
         varName.toUpperCase();
-        if (isValidVarName(varName)) {
+        // Check if string variable (ends with $)
+        if (varName.endsWith("$")) {
+          setStringValue(varName, evalStringExpr(rhs));
+        } else if (isValidVarName(varName)) {
           setVariableValue(varName, evalExprFast(rhs, isRadiansMode));
         }
       }
@@ -2117,10 +2826,6 @@ void executeNextBasicLine() {
     break;
   }
   } // end switch
-  
-  if (!jumped && programState == RUNNING) {
-    pc++;
-  }
 }
 
 // =================================================================
@@ -2130,7 +2835,6 @@ void setup() {
   Serial.begin(9600);
   while (!Serial) { ; }
   
-  // Seed random number generator
   randomSeed(analogRead(0) ^ micros());
   
   newProgram();
@@ -2138,10 +2842,9 @@ void setup() {
   Serial.print(YAZEKA_VERSION);
   Serial.println(" ---");
   Serial.println("Type HELP for commands");
-  Serial.println("Use \\ or Enter to paste multiple lines");
   Serial.println("-------------------------------------");
   isRadiansMode = true;
-  Serial.print("> ");
+  Serial.println("Ready.");
 }
 
 void breakProgram() {
@@ -2354,6 +3057,20 @@ void executeImmediate(String line) {
     listProgram();
   } else if (command.equalsIgnoreCase("NEW")) {
     newProgram();
+  } else if (command.equalsIgnoreCase("HELP")) {
+    Serial.println("=== yaZEKA BASIC HELP ===");
+    Serial.println("Commands: RUN, LIST, NEW, BREAK, HELP");
+    Serial.println("Statements: LET, PRINT, INPUT, GOTO, GOSUB, RETURN");
+    Serial.println("Control: IF/THEN/ELSE, FOR/TO/STEP/NEXT, WHILE/WEND");
+    Serial.println("Arrays: DIM A(n), DIM B(x,y), DIM C(x,y,z)");
+    Serial.println("Math: SIN COS TAN ASIN ACOS ATAN SQRT LOG EXP ABS");
+    Serial.println("      INT SGN RND MIN MAX POW FACT MILLIS");
+    Serial.println("String: LEFT$ RIGHT$ MID$ LEN ASC CHR$ STR$ VAL");
+    Serial.println("        UPPER$ LOWER$ INSTR STRING$ SPACE$ HEX$ BIN$");
+    Serial.println("Operators: + - * / ^ MOD AND OR XOR NOT < > <= >= = <>");
+    Serial.println("Modes: RAD, DEG, PREC n");
+    Serial.println("Use : to separate statements on one line");
+    Serial.println("Use \\ or newline to paste multiple lines");
   } else if (command.equalsIgnoreCase("RANDOMIZE")) {
     if (args.length() > 0) {
       randomSeed((unsigned long)evalExprFast(args, isRadiansMode));
@@ -2514,7 +3231,7 @@ void loop() {
       inputBuffer = "";
       
       if (programState == IDLE) {
-        Serial.print("> ");
+        Serial.println("Ready.");
       }
     } 
     else if (c == '\b' || c == 127) {

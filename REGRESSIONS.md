@@ -40,6 +40,18 @@ At the checkpoint the host suite passed, including 21 stack cases, 2,000 malform
 
 Enhancement based on `3957042`. [Twelve BASIC programs](test/programs/README.md) passed twice on the physical board, with identical results. The suite includes interactive input, recursive calls, numeric arrays, strings and deliberate error recovery. The full desktop suite and esp32dev build also passed. No interpreter code changed.
 
+## 74 · Physical math coverage
+
+Enhancement based on `c7040b6`. [Ten automatic programs and one separate diagnostic](test/math/README.md) cover the 61 registered functions. Both physical runs passed 660 of 672 checks. The existing host suite and esp32dev build passed. The interpreter is unchanged.
+
+## 75 · Trigonometric poles remain finite
+
+Pre-existing implementation in `2888f20`. Both board runs reported ovf instead of a domain error for the same 12 expressions in [domains.bas](test/math/domains.bas). [The diagnostic](test/math/pole_probe.bas) confirmed that subsequent calculations used the stored value. Open. Require a line-numbered error at exact poles while retaining valid near-pole results.
+
+## 76 · Display range of finite numbers
+
+Origin unconfirmed. On the installed board, [FACT(13)](test/math/pole_probe.txt) prints ovf although dividing the result by 100 yields the correct scaled value. Open. Test the display threshold on both sides and preserve valid numeric values.
+
 ## New entry template
 
 - ID and classification

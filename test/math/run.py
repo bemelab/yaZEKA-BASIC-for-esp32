@@ -100,6 +100,29 @@ def test(port, output):
             expect("DONE")
         output.flush()
         print("Checks",total,"failures",failures,flush=True)
+    # These checks are additional to the original 672 numeric cases.
+    for filename in ("pole_probe.bas", "large_output.bas"):
+        cmd("NEW", "OK")
+        for src in (ROOT/filename).read_text(encoding="ascii").splitlines():
+            cmd(src, src)
+        if filename == "pole_probe.bas":
+            cmd("X=42", "X = 42.000000000")
+            run()
+            expect("Math domain or range error at line 30")
+            cmd("PRINT X", "42.000000000")
+            print("Pole diagnostic stopped at line 30 and preserved X.")
+        else:
+            run()
+            for result in ["6227020800.000000", "4294967039.000000",
+                           "4294967040.000000", "4294967041.000000",
+                           "-4294967041.000000", "1.000000e+100", "-1.000000e+100",
+                           "7.257416e+306", "6227020800", "4294967041.000000000000000",
+                           "DONE"]:
+                expect(result)
+                print("Large output", result)
+            cmd("FACT(13)", "6227020800.000000")
+            cmd("X=-4294967041", "X = -4294967041.000000")
+            cmd("PRINT X+1", "-4294967040.000000")
     cmd("NEW","OK")
     cmd("PREC 6","Precision: 6")
     cmd("RAD","Radian Mode.")

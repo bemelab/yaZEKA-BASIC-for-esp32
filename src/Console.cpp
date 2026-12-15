@@ -1,3 +1,5 @@
+#include <cmath>
+#include <cstdio>
 #include "Execution.h"
 #include "Console.h"
 #include "Program.h"
@@ -6,6 +8,23 @@
 #include "Variables.h"
 #include "Arrays.h"
 #include "StringFunctions.h"
+
+void printNumber(double value) {
+  // Arduino-ESP32 Print::printFloat emits "ovf" beyond this magnitude.
+  if (std::fabs(value) <= 4294967040.0) {
+    Serial.print(value, printPrecision);
+    return;
+  }
+  // At most 16 integer digits and 15 fractional digits, plus sign and point.
+  char text[40];
+  const char* format = std::fabs(value) <= 9007199254740992.0 ? "%.*f" : "%.*e";
+  const int length = std::snprintf(text, sizeof(text), format, printPrecision, value);
+  if (length < 0 || length >= (int)sizeof(text)) {
+    runtimeError("Numeric output error");
+    return;
+  }
+  Serial.print(text);
+}
 
 static String inputBuffer = "";
 static const char* discardReason = nullptr;
@@ -130,7 +149,8 @@ void executeImmediate(String line) {
     }
     double result = evalExprFast(safeLine, isRadiansMode);
     if (runtimeFailed) return;
-    Serial.println(result, printPrecision);
+    printNumber(result);
+    Serial.println();
   }
 }
 

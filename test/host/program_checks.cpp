@@ -32,7 +32,26 @@ static double benchmark(int (*lookup)(int), int target) {
   return std::chrono::duration<double, std::nano>(elapsed).count() / count;
 }
 
+static void largeOutputChecks() {
+  newProgram();
+  std::ostringstream log;
+  auto old = std::cout.rdbuf(log.rdbuf());
+  processInput("PRINT FACT(13)");
+  processInput("X=-4294967041");
+  processInput("X*1");
+  processInput("PRINT 4294967040;\"|\";4294967041");
+  storeLine("10 PRINT 10^100");
+  storeLine("20 PRINT -(10^100)");
+  run();
+  std::cout.rdbuf(old);
+  assert(!runtimeFailed && getVariableValue("X") == -4294967041.0);
+  assert(log.str() == "6227020800.000000\nX = -4294967041.000000\n"
+                      "-4294967041.000000\n4294967040.000000|4294967041.000000\n"
+                      "1.000000e+100\n-1.000000e+100\n");
+}
+
 void programChecks() {
+  largeOutputChecks();
   newProgram();
   for (auto name : {"A", "ABC12345", "A$", "ABC12345$"}) assert(isValidVarName(name));
   for (auto name : {"", "$", "1A", "A_B", "A$B", "ABC123456", "ABC123456$"})

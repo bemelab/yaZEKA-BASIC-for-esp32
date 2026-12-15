@@ -1,4 +1,5 @@
 #include "Program.h"
+#include "Console.h"
 #include <cmath>
 #include "StringFunctions.h"
 #include "Variables.h"
@@ -286,7 +287,8 @@ void printExpressions(const String& args) {
     } else if (expr.length()) {
       double value = evalExprFast(expr, isRadiansMode);
       if (runtimeFailed) return;
-      Serial.print(value, printPrecision);
+      printNumber(value);
+      if (runtimeFailed) return;
     }
     if (end == (int)args.length()) Serial.println();
     start = end + 1;

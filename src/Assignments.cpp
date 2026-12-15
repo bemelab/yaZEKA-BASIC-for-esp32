@@ -1,3 +1,4 @@
+#include "Console.h"
 #include "Execution.h"
 #include "Arrays.h"
 #include "Expressions.h"
@@ -75,5 +76,6 @@ void executeAssignment(const String& line, bool echo) {
   }
   if (rank) Serial.print(")");
   Serial.print(" = ");
-  Serial.println(value, printPrecision);
+  printNumber(value);
+  Serial.println();
 }

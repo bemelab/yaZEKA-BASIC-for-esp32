@@ -50,7 +50,7 @@ Pre-existing implementation in `2888f20`. Both board runs reported ovf instead o
 
 ## 76 · Display range of finite numbers
 
-Origin unconfirmed. On the installed board, [FACT(13)](test/math/pole_probe.txt) prints ovf although dividing the result by 100 yields the correct scaled value. Open. Test the display threshold on both sides and preserve valid numeric values.
+Origin unconfirmed. On the installed board, [FACT(13)](test/math/pole_probe.txt) prints ovf although dividing the result by 100 yields the correct scaled value. Starting at 2ef5c55 the [host output check](test/host/program_checks.cpp) reproduced the failure with the Arduino print limit enabled in the substitute. PRINT, immediate expressions and assignment echo now share one renderer. It preserves fixed notation through 2^53 and uses scientific notation above that magnitude, with PREC fractional digits. The stored double is unchanged. The host suite and esp32dev build passed.
 
 ## New entry template
 

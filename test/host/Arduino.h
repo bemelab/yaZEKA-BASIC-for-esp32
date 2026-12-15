@@ -92,6 +92,11 @@ inline struct Port {
   }
   template <class T> void print(T x) { std::cout << x; }
   void print(double x, int p) {
+    // Match the Arduino-ESP32 Print::printFloat range guard.
+    if (std::fabs(x) > 4294967040.0) {
+      std::cout << "ovf";
+      return;
+    }
     std::cout << std::fixed << std::setprecision(p) << x;
   }
   template <class... T> void println(T... x) {

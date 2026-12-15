@@ -52,6 +52,14 @@ Pre-existing implementation in `2888f20`. Both board runs reported ovf instead o
 
 Origin unconfirmed. On the installed board, [FACT(13)](test/math/pole_probe.txt) prints ovf although dividing the result by 100 yields the correct scaled value. Starting at 2ef5c55 the [host output check](test/host/program_checks.cpp) reproduced the failure with the Arduino print limit enabled in the substitute. PRINT, immediate expressions and assignment echo now share one renderer. It preserves fixed notation through 2^53 and uses scientific notation above that magnitude, with PREC fractional digits. The stored double is unchanged. The host suite and esp32dev build passed. Fixed in `c741524`. [Board output](test/math/after_75_76.txt) confirms FACT(13), FACT(170), assignment echo and precision boundaries.
 
+## 77 · Combined capacity tests
+
+Enhancement based on `5bd316a`. [Physical tests](test/stress/README.md) passed with 500 lines, 100 variables and all three stacks at depth 32. Overflow and BREAK recovery passed. The host suite and esp32dev build passed. No interpreter changes.
+
+## 78 · Repeated evaluation under cache pressure
+
+Open performance improvement. The same 1,200-read loop averaged 635 ms starting empty, 1,829 ms after 50 expressions and 4,970 ms after 100. All six sums were correct. No historical slowdown is established. Reuse [the benchmark](test/stress/cache.bas) to compare future cache changes while preserving error order, variable limits and heap recovery.
+
 ## New entry template
 
 - ID and classification

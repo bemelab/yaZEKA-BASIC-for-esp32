@@ -25,7 +25,9 @@ void controlChecks() {
   for (int i = 0; i < 4; ++i) loop();
   String::substringCalls = 0;
   loop();
+  String::uppercaseCalls = 0;
   loop();
+  assert(String::uppercaseCalls == 0);
   assert(getVariableValue("A") == 2 && pc == 2);
   assert(String::substringCalls == 0);
   for (int i = 0; i < 12 && programState == RUNNING; ++i) loop();
@@ -51,6 +53,10 @@ void controlChecks() {
   runCase({"10 FOR I=1 TO 2", "20 B(1-I)=I", "30 NEXT"});
   assert(runtimeFailed && programState == IDLE);
 
+  assert(runCase({"10 FOR I=1 TO 5", "20 IF I=2 THEN I=3.5", "30 PRINT I",
+                  "40 NEXT I"}) == "1.000000\n3.500000\n4.500000\n");
+  assert(runCase({"10 FOR I=5 TO 1 STEP -2", "20 PRINT I", "30 NEXT"}) ==
+         "5.000000\n3.000000\n1.000000\n");
   for (auto next : {"30 NEXT I", "30 NEXT I:REM"}) {
     auto up = runCase({"10 FOR I=0 TO 0.3 STEP 0.1", "20 PRINT I", next});
     assert(up == "0.000000\n0.100000\n0.200000\n0.300000\n");

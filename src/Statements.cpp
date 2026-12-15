@@ -218,8 +218,9 @@ void executeSingleStatement(String line, int offset) {
       if (runtimeFailed) return;
       const bool empty = step > 0 ? start > limit : start < limit;
       if (!empty && !checkStackSpace(forLoopStackPtr, MAX_LOOP_DEPTH, "FOR")) return;
-      setVariableValue(varName, start);
-      if (runtimeFailed) return;
+      const int counter = getOrCreateVariable(varName);
+      if (counter < 0) return;
+      variables[counter].value = start;
 
       if (empty) {
         skipLoop(&varName);
@@ -229,6 +230,10 @@ void executeSingleStatement(String line, int offset) {
       // Commit only after all expressions and the counter assignment succeeded.
       auto& frame = forLoopStack[++forLoopStackPtr];
       frame.varName = varName;
+      frame.counterIndex = counter;
+      // Even the final step past the limit is exact for these integer ranges.
+      auto smallInteger = [](double x) { return fabs(x) <= 2147483648.0 && trunc(x) == x; };
+      frame.integral = smallInteger(start) && smallInteger(limit) && smallInteger(step);
       frame.endValue = limit;
       frame.stepValue = step;
       frame.origin = start;
@@ -309,31 +314,39 @@ void executeNextCounter(const String& name) {
   if (forLoopStackPtr < 0 || forLoopStack[forLoopStackPtr].varName != varName) {
     runtimeError("NEXT without matching FOR");
   } else {
-    const double current = getVariableValue(varName);
     auto& frame = forLoopStack[forLoopStackPtr];
+    double& counter = variables[frame.counterIndex].value;
+    const double current = counter;
     const double step = frame.stepValue;
-    // Compute from the origin to avoid accumulating rounding errors.
-    // A BASIC assignment to the counter starts a new sequence.
-    if (current != fma(frame.steps, step, frame.origin)) {
-      frame.origin = current;
-      frame.steps = 0;
+    double val;
+    if (frame.integral && current == frame.origin) {
+      val = current + step;
+      frame.origin = val;
+    } else {
+      frame.integral = false;
+      // Compute from the origin to avoid accumulating rounding errors.
+      // A BASIC assignment to the counter starts a new sequence.
+      if (current != fma(frame.steps, step, frame.origin)) {
+        frame.origin = current;
+        frame.steps = 0;
+      }
+      // The product alone may overflow even when the sum is representable.
+      val = fma(++frame.steps, step, frame.origin);
+      if (!std::isfinite(val)) {
+        runtimeError("FOR counter overflow");
+        return;
+      }
+      if (current != frame.endValue && val == current) {
+        runtimeError("FOR STEP too small to advance counter");
+        return;
+      }
+      // Allow rounding at the endpoint, never a substantial part of a step.
+      const double scale = fmax(fabs(frame.origin), fmax(fabs(val), fabs(step)));
+      const double tolerance = fmin(4 * DBL_EPSILON * scale, fabs(step) / 8);
+      if (current != frame.endValue && fabs(val - frame.endValue) <= tolerance)
+        val = frame.endValue;
     }
-    // The product alone may overflow even when the sum is representable.
-    double val = fma(++frame.steps, step, frame.origin);
-    if (!std::isfinite(val)) {
-      runtimeError("FOR counter overflow");
-      return;
-    }
-    if (current != frame.endValue && val == current) {
-      runtimeError("FOR STEP too small to advance counter");
-      return;
-    }
-    // Allow rounding at the endpoint, never a substantial part of a step.
-    const double scale = fmax(fabs(frame.origin), fmax(fabs(val), fabs(step)));
-    const double tolerance = fmin(4 * DBL_EPSILON * scale, fabs(step) / 8);
-    if (current != frame.endValue && fabs(val - frame.endValue) <= tolerance)
-      val = frame.endValue;
-    setVariableValue(varName, val);
+    counter = val;
     const bool loopContinues = step > 0 ? val <= frame.endValue : val >= frame.endValue;
 
     if (current != frame.endValue && loopContinues) {

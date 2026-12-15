@@ -70,6 +70,10 @@ Performance improvement from clean 557da1a. With A=0 and FOR I=1 TO 3, the secon
 
 Performance improvement from clean 3734bfc. The second B(K)=K and IF K<3 THEN A=A+B(K) still split text. The new String::substringCalls == 0 check in control_checks.cpp failed before the change. Prepared one-dimensional writes and simple conditional assignments evaluate their subscript or condition on every visit. The focused assertion, ELSE, negative index, full host suite and esp32dev build passed. See [hardware results](test/stress/SPEED.md).
 
+## 81 · Direct FOR counter access
+
+Performance improvement from clean 5570969. The second NEXT I in the three-iteration loop still normalized the name. String::uppercaseCalls == 0 failed in control_checks.cpp before this change. FOR records the variable index. Small integral loops advance exactly by addition until the counter changes externally. The original fused calculation handles fractional, modified and large counters. The focused check, descending and reassigned counter cases, full host suite and esp32dev build passed. [Board results](test/stress/SPEED.md).
+
 ## New entry template
 
 - ID and classification

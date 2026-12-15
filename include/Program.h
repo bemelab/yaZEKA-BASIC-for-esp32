@@ -26,6 +26,8 @@ struct ForLoopState {
   double origin;
   double steps;
   Continuation body;
+  int8_t counterIndex;
+  bool integral;
 };
 
 struct WhileLoopState {

@@ -63,7 +63,9 @@ struct String : std::string {
     erase(0, find_first_not_of(" \t\r\n"));
     erase(find_last_not_of(" \t\r\n") + 1);
   }
+  inline static size_t uppercaseCalls = 0;
   void toUpperCase() {
+    ++uppercaseCalls;
     for (auto &c : *this)
       c = toupper(c);
   }

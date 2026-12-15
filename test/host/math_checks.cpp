@@ -52,6 +52,16 @@ static void poleChecks() {
 }
 
 void mathChecks() {
+  newProgram();
+  for (int i = 0; i < MAX_EXPR_CACHE * 3; ++i) {
+    String expr = std::to_string(10000 + i);
+    assert(evalExprFast(expr, true) == 10000 + i);
+    assert(exprCache[i % MAX_EXPR_CACHE].infix == expr);
+    if (i >= 50) {
+      assert(evalExprFast(std::to_string(9950 + i), true) == 9950 + i);
+      assert(evalExprFast(expr, true) == 10000 + i);
+    }
+  }
   for (int fill : {0, 50, MAX_EXPR_CACHE}) {
     newProgram();
     for (int i = 0; i < fill; ++i) evalExprFast(std::to_string(1000 + i), true);

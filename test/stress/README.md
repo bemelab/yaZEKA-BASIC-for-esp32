@@ -21,7 +21,19 @@ The [500-line listing](combined.bas) holds 64 strings of 255 bytes, an 8,000-cel
 | 50 | 1,831 ms | 1,827 ms | 1,829 ms |
 | 100 | 4,970 ms | 4,970 ms | 4,970 ms |
 
-The full-cache case took 7.83 times as long as the empty-start case. The [evaluator](../../src/Expressions.cpp) compiles the first 50 slots and stores up to 100 postfix expressions. Further misses run uncached. These measurements apply to this workload on this board. They do not isolate the cost of each evaluator stage.
+The full-cache case took 7.83 times as long as the empty-start case. The baseline [evaluator](../../src/Expressions.cpp) compiled the first 50 slots and stored up to 100 postfix expressions. Further misses ran uncached. These measurements apply to this workload on this board. They do not isolate the cost of each evaluator stage.
+
+## Issue 78 retest
+
+Two consecutive complete runs on COM15 with the fix based on e6a37fe. [Raw results](results-78.txt). All 12 sums were 10.
+
+| Prefill | Baseline mean | Four trials (ms) | New mean |
+|---:|---:|---|---:|
+| 0 | 635 ms | 582, 578, 582, 578 | 580 ms |
+| 50 | 1,829 ms | 582, 578, 582, 579 | 580.25 ms |
+| 100 | 4,970 ms | 582, 579, 582, 578 | 580.25 ms |
+
+Both combined workloads passed. Free heap fell by 336 bytes during the first run and stayed at 313,212 bytes across the second run after cleanup. The cause of the initial difference is unknown. The largest free block remained 110,580 bytes.
 
 ## Repeat
 

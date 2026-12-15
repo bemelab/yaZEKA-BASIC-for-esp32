@@ -58,7 +58,9 @@ Enhancement based on `5bd316a`. [Physical tests](test/stress/README.md) passed w
 
 ## 78 · Repeated evaluation under cache pressure
 
-Open performance improvement. The same 1,200-read loop averaged 635 ms starting empty, 1,829 ms after 50 expressions and 4,970 ms after 100. All six sums were correct. No historical slowdown is established. Reuse [the benchmark](test/stress/cache.bas) to compare future cache changes while preserving error order, variable limits and heap recovery.
+Resolved performance improvement from clean e6a37fe. No historical regression established. After 100 distinct literal assignments the next literal was never cached. The new test/host/math_checks.cpp assertion (exprCache[i % MAX_EXPR_CACHE].infix == expr) failed at i=100 before the fix. A FIFO ring now searches newest first and tracks which expression owns each compiled slot. Limits remain 100 postfix entries and 50 compiled entries. Three cache passes with overlapping slots, the full host suite and the esp32dev build passed via test/verify.cmd.
+
+Hardware results for the [benchmark](test/stress/README.md) show a drop from 4,970 ms to 580.25 ms with 100 expressions preloaded. Both combined stress runs passed.
 
 ## New entry template
 

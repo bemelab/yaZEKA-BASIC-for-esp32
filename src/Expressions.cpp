@@ -58,6 +58,9 @@ struct CompiledExpr {
 // Cache of compiled expressions
 #define MAX_COMPILED_EXPR 50
 CompiledExpr compiledExprs[MAX_COMPILED_EXPR];
+static int8_t compiledOwner[MAX_COMPILED_EXPR];
+static int nextExpr = 0;
+static_assert(MAX_EXPR_CACHE <= 128, "Compiled owner must fit in int8_t");
 
 
 // Lookup function name to token type
@@ -415,28 +418,45 @@ double Calculator::evaluatePostfix(const String& postfix, bool isRad) {
 
 // Cache the full postfix text even if the compiled instruction buffer is too small.
 static double evaluateNumeric(const String& expr, bool isRad) {
-  int idx = 0;
-  while (idx < exprCacheCount && exprCache[idx].infix != expr) ++idx;
-  if (idx == MAX_EXPR_CACHE) return evalUncached(expr, isRad);
-  if (idx == exprCacheCount) {
+  // Search newest first so a short loop stays cheap after a large prefill.
+  int idx = nextExpr;
+  bool found = false;
+  for (int n = 0; n < exprCacheCount; ++n) {
+    if (--idx < 0) idx = MAX_EXPR_CACHE - 1;
+    if (exprCache[idx].infix == expr) {
+      found = true;
+      break;
+    }
+  }
+  if (!found) {
+    idx = nextExpr;
     bool dynamic = false;
     String postfix = calculator.toPostfix(expr, &dynamic);
     if (runtimeFailed) return NAN;
     if (dynamic) return calculator.evaluatePostfix(postfix, isRad);
-    exprCache[idx].infix = expr;
+    // Invalidate the key before replacing its text, including on allocation failure.
+    releaseText(exprCache[idx].infix);
     exprCache[idx].postfix = postfix;
+    exprCache[idx].infix = expr;
     if (exprCache[idx].infix != expr || exprCache[idx].postfix != postfix) {
+      clearExprCache();
       runtimeError("Out of memory");
       return NAN;
     }
-    if (idx < MAX_COMPILED_EXPR) {
-      compilePostfix(postfix, compiledExprs[idx]);
-      if (runtimeFailed) return NAN;
+    const int slot = idx % MAX_COMPILED_EXPR;
+    compiledOwner[slot] = idx;
+    compilePostfix(postfix, compiledExprs[slot]);
+    if (runtimeFailed) {
+      clearExprCache();
+      return NAN;
     }
-    ++exprCacheCount;
+    if (exprCacheCount < MAX_EXPR_CACHE) ++exprCacheCount;
+    nextExpr = (idx + 1) % MAX_EXPR_CACHE;
   }
-  if (idx < MAX_COMPILED_EXPR && compiledExprs[idx].compiled)
-    return evaluate(&compiledExprs[idx], nullptr, isRad);
+  // Older entries sharing this slot still have their complete postfix text.
+  const int slot = idx % MAX_COMPILED_EXPR;
+  if (compiledOwner[slot] == idx && compiledExprs[slot].compiled)
+    return evaluate(&compiledExprs[slot], nullptr, isRad);
   return calculator.evaluatePostfix(exprCache[idx].postfix, isRad);
 }
 
@@ -452,5 +472,6 @@ void clearExprCache() {
     releaseText(exprCache[i].infix);
     releaseText(exprCache[i].postfix);
   }
+  nextExpr = 0;
   exprCacheCount = 0;
 }

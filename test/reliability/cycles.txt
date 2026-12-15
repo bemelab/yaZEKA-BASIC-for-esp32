@@ -1,0 +1,14 @@
+initial Free bytes: 312524 Largest block: 110580
+1 Free bytes: 312524 Largest block: 110580
+100 Free bytes: 312524 Largest block: 110580
+200 Free bytes: 312524 Largest block: 110580
+300 Free bytes: 312524 Largest block: 110580
+400 Free bytes: 312524 Largest block: 110580
+500 Free bytes: 312524 Largest block: 110580
+600 Free bytes: 312524 Largest block: 110580
+700 Free bytes: 312524 Largest block: 110580
+800 Free bytes: 312524 Largest block: 110580
+900 Free bytes: 312524 Largest block: 110580
+1000 Free bytes: 312524 Largest block: 110580
+Soak passed, seconds 284.83
+final Free bytes: 312524 Largest block: 110580

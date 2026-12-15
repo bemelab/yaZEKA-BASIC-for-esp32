@@ -23,6 +23,6 @@ The [combined stress run](results-79.txt) also checked overflow, BREAK, recovery
 
 Prepared lines correspond to 3734bfc, array and IF to 5570969 and direct NEXT to the issue 81 commit. The final build uses 960 additional bytes of static RAM and 1772 additional bytes of flash relative to 557da1a. All eight workloads improved over baseline. The GOSUB workload remained slower than the first prepared-line build.
 
-The [final stress test](results-81.txt) passed all checks. Six additional array timings ranged from 63 to 68 ms. Free heap went from 312524 bytes on startup to 312252 after NEW and stayed there through the timing phase. The initial difference is unexplained. The largest free block stayed at 110580 bytes.
+The [final stress test](results-81.txt) passed all checks. Six additional array timings ranged from 63 to 68 ms. Free heap went from 312524 bytes on startup to 312252 after NEW and stayed there through the timing phase. The [follow-up probe](../reliability/README.md) isolated a first-use formatting effect. The largest free block stayed at 110580 bytes.
 
 The 16-entry line cache is indexed by program position modulo 16. Collisions fall back to parsing. It covers simple scalar assignments, NEXT, one-dimensional numeric writes and single scalar THEN assignments without ELSE. RUN and NEW reset it. General bytecode conversion, expression hashing and constant folding were not applied.

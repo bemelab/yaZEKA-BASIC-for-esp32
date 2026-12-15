@@ -1,0 +1,11 @@
+boot Free bytes: 312588 Largest block: 110580
+47-char-input Free bytes: 312524 Largest block: 110580
+simple Free bytes: 312524 Largest block: 110580
+string Free bytes: 312260 Largest block: 110580
+64-strings Free bytes: 312260 Largest block: 110580
+cube Free bytes: 312260 Largest block: 110580
+constants Free bytes: 312260 Largest block: 110580
+stacks Free bytes: 312260 Largest block: 110580
+500-lines Free bytes: 312260 Largest block: 110580
+106-char-input Free bytes: 312196 Largest block: 110580
+256-char-input Free bytes: 312036 Largest block: 110580

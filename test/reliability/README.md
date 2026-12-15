@@ -1,0 +1,39 @@
+# Interpreter reliability checks
+
+## Revision comparison (87, 90, 91)
+
+Run from the repository root in an x64 Visual Studio developer prompt with Python 3.13 and Git. Use Python without -O so assertions are enabled.
+
+    python -B test/reliability/compare.py
+
+The runner extracts source files from revisions 557da1a and 60fe795 into temporary directories under .pio and compiles each with its own Arduino host shim. It does not switch the working tree. The input generator uses seed 7892. Both executables receive the same BASIC listings and edits.
+
+- [x] 10,000 distinct randomized expressions using six templates. Python checks printed results within 0.000001. Each program also stores values in an array and conditionally accumulates the first two.
+- [x] 3,000 further runs after line replacements, insertions and deletions, including 1,000 expected division errors followed by recovery.
+- [x] 32 additional checks cover cache boundaries, negative and fractional steps, modified loop counters, GOSUB continuation and angle modes.
+
+All 13,032 runs per revision matched. The comparison includes printed output, errors, executed line count, final program counter, stack positions, variable values, array dimensions and contents. These are host comparisons. The generator does not exhaust the BASIC grammar or prove that shared code is error-free.
+
+## ESP32-WROOM-32D on COM15
+
+Run with an empty listing and no unsaved variables. All scripts issue NEW. The heap and formatting probes also reset the board. Install pyserial first.
+
+    python -B test/reliability/board.py COM15
+    python -B test/reliability/heap.py COM15
+    python -B test/reliability/formatting.py COM15
+
+### Cycles and continuous execution (89, 92)
+
+- [x] The [cycle program](cycles.bas) printed 6 on all 1,000 runs with a fresh listing and NEW per cycle. Free heap was 312,524 bytes before the run, after cycle 1, at each 100-cycle sample and after the continuous test. The largest free block remained 110,580 bytes.
+- [x] The [continuous program](soak.bas) completed 12,000,000 iterations in 284.83 seconds. It printed 12,000,000 and final counter 12,000,001. [Serial log](cycles.txt). This is a minutes-long check, not an overnight endurance test.
+
+### Heap investigation (88)
+
+- [x] Isolated the first-use effect and repeated the [combined stress test](../stress/combined.bas) after warming the same formatting path.
+- [ ] The exact eight-byte difference between the original cold workload and the isolated probe has not been traced to an allocation.
+
+The [original stress run](../stress/results-81.txt) went from 312,524 to 312,252 free bytes. The [staged probe](heap.txt) started with 312,588 free bytes at boot. A 47-character input retained 64 bytes in the serial input path before the comparable baseline. Longer inputs increased the retained capacity. The console assigns an empty string to its input buffer after processing each command.
+
+The [order reversal experiment](formatting.txt) separated ordinary PRINT from floating-point formatting. PRINT 1 had no effect. The first PRINT LEN("X") retained 264 bytes and the second retained zero more. Printing 5000000000 next retained 48 additional bytes. In the opposite order, printing the large value retained 312 bytes and LEN retained zero more. Both paths use floating-point snprintf in [Calculator.cpp](../../src/Calculator.cpp) and [Console.cpp](../../src/Console.cpp). These results support one-time runtime allocation for formatting. No allocator trace was collected.
+
+With a 47-character input and PRINT LEN(SPACE$(255)) before loading the combined workload, the free heap measured 312,260 bytes before loading, after NEW and after all six timing trials. All checks passed, including stack overflow handling and BREAK. No continuing loss appeared in the sampled workloads.

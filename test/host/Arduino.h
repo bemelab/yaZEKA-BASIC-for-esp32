@@ -54,7 +54,9 @@ struct String : std::string {
     return int(find(x, i));
   }
   int lastIndexOf(char x) const { return int(rfind(x)); }
+  inline static size_t substringCalls = 0;
   String substring(size_t a, size_t b = npos) const {
+    ++substringCalls;
     return a >= size() ? String() : String(substr(a, b - a));
   }
   void trim() {

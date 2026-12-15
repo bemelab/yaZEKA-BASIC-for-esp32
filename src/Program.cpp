@@ -1,3 +1,4 @@
+#include "Execution.h"
 #include "Program.h"
 #include <limits.h>
 #include <utility>
@@ -182,6 +183,7 @@ void releaseText(String& text) {
 }
 
 void newProgram() {
+  clearPreparedLines();
   runtimeFailed = false;
   for (int i = 0; i < programSize; ++i) releaseText(programLines[i]);
   programSize = 0;
@@ -200,6 +202,7 @@ void listProgram() {
 }
 
 void startProgram() {
+  clearPreparedLines();
   runtimeFailed = false;
   if (programSize > 0) {
     resetExecution();

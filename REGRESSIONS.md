@@ -62,6 +62,10 @@ Resolved performance improvement from clean e6a37fe. No historical regression es
 
 Hardware results for the [benchmark](test/stress/README.md) show a drop from 4,970 ms to 580.25 ms with 100 expressions preloaded. Both combined stress runs passed.
 
+## 79–82 · Reuse parsed assignments and NEXT
+
+Performance improvement from clean 557da1a. With A=0 and FOR I=1 TO 3, the second A=A+1 and NEXT I still split the same text. The host assertion String::substringCalls == 0 failed in control_checks.cpp before the change. A 16-entry cache now retains validated assignment operands, target indices and NEXT names for whole lines. RUN and NEW discard all entries. Misses follow the existing parser. The assertion, edit and rerun check, full host suite and esp32dev build passed. See [hardware timings](test/stress/SPEED.md).
+
 ## New entry template
 
 - ID and classification

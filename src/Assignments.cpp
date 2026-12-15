@@ -68,6 +68,7 @@ void executeAssignment(const String& line, bool echo) {
     case 2: setArrayValue2D(name, coords[0], coords[1], value); break;
     case 3: setArrayValue3D(name, coords[0], coords[1], coords[2], value); break;
   }
+  if (!echo && !rank && !runtimeFailed) rememberAssignment(line, name, rhs);
   if (!echo || runtimeFailed) return;
   Serial.print(name);
   for (int i = 0; i < rank; ++i) {

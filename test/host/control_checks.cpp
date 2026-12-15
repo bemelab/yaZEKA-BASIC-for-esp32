@@ -18,6 +18,22 @@ static std::string runCase(std::initializer_list<const char*> lines) {
 }
 
 void controlChecks() {
+  newProgram();
+  for (auto line : {"10 A=0", "20 FOR I=1 TO 3", "30 A=A+1", "40 NEXT I"})
+    storeLine(line);
+  startProgram();
+  for (int i = 0; i < 4; ++i) loop();
+  String::substringCalls = 0;
+  loop();
+  loop();
+  assert(getVariableValue("A") == 2 && pc == 2);
+  assert(String::substringCalls == 0);
+  for (int i = 0; i < 12 && programState == RUNNING; ++i) loop();
+  assert(getVariableValue("A") == 3);
+  storeLine("30 A=A+2");
+  startProgram();
+  for (int i = 0; i < 12 && programState == RUNNING; ++i) loop();
+  assert(programState == IDLE && getVariableValue("A") == 6);
   for (auto next : {"30 NEXT I", "30 NEXT I:REM"}) {
     auto up = runCase({"10 FOR I=0 TO 0.3 STEP 0.1", "20 PRINT I", next});
     assert(up == "0.000000\n0.100000\n0.200000\n0.300000\n");

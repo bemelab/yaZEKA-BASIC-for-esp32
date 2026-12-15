@@ -1,0 +1,26 @@
+initial Free bytes: 313036 Largest block: 110580
+Stored 100
+Stored 200
+Stored 300
+Stored 400
+Stored 500
+PASS rejected line 501
+listing Free bytes: 308204 Largest block: 110580
+PASS 54722.000000 394.000000 255.000000 1.000000 4.72s
+loaded Free bytes: 226348 Largest block: 110580
+PASS rejected variable 101
+PASS 4031534.000000 394.000000 255.000000 1.000000 1.16s
+PASS FOR stack overflow at line 500 0.46s
+PASS WHILE stack overflow at line 500 0.46s
+PASS GOSUB stack overflow at line 500 0.46s
+PASS BREAK at maximum combined depth
+PASS 54722.000000 394.000000 255.000000 1.000000 0.51s
+recovered Free bytes: 226204 Largest block: 110580
+cleared Free bytes: 312764 Largest block: 110580
+PASS cache prefill 0 trial 1 ms 85.0
+PASS cache prefill 0 trial 2 ms 80.0
+PASS cache prefill 50 trial 1 ms 85.0
+PASS cache prefill 50 trial 2 ms 80.0
+PASS cache prefill 100 trial 1 ms 84.0
+PASS cache prefill 100 trial 2 ms 79.0
+final Free bytes: 312764 Largest block: 110580

@@ -182,6 +182,11 @@ void executeNextBasicLine() {
   const Continuation resume = resumePosition;
   resumePosition = {};
 
+  if (!resume.end && executePreparedLine()) {
+    if (programState == RUNNING && !jumped) ++pc;
+    return;
+  }
+
   String line = programLines[pc];
 
   if (line.startsWith("'")) {

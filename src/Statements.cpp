@@ -242,47 +242,8 @@ void executeSingleStatement(String line, int offset) {
     String varName = args;
     varName.trim();
     varName.toUpperCase();
-    if (!varName.length() && forLoopStackPtr >= 0) varName = forLoopStack[forLoopStackPtr].varName;
-    if (gosubStackPtr >= 0 && forLoopStackPtr <= gosubStack[gosubStackPtr].forTop) {
-      runtimeError("NEXT without matching FOR");
-      return;
-    }
-    if (forLoopStackPtr < 0 || forLoopStack[forLoopStackPtr].varName != varName) {
-      runtimeError("NEXT without matching FOR");
-    } else {
-      const double current = getVariableValue(varName);
-      auto& frame = forLoopStack[forLoopStackPtr];
-      const double step = frame.stepValue;
-      // Compute from the origin to avoid accumulating rounding errors.
-      // A BASIC assignment to the counter starts a new sequence.
-      if (current != fma(frame.steps, step, frame.origin)) {
-        frame.origin = current;
-        frame.steps = 0;
-      }
-      // The product alone may overflow even when the sum is representable.
-      double val = fma(++frame.steps, step, frame.origin);
-      if (!std::isfinite(val)) {
-        runtimeError("FOR counter overflow");
-        return;
-      }
-      if (current != frame.endValue && val == current) {
-        runtimeError("FOR STEP too small to advance counter");
-        return;
-      }
-      // Allow rounding at the endpoint, never a substantial part of a step.
-      const double scale = fmax(fabs(frame.origin), fmax(fabs(val), fabs(step)));
-      const double tolerance = fmin(4 * DBL_EPSILON * scale, fabs(step) / 8);
-      if (current != frame.endValue && fabs(val - frame.endValue) <= tolerance)
-        val = frame.endValue;
-      setVariableValue(varName, val);
-      const bool loopContinues = step > 0 ? val <= frame.endValue : val >= frame.endValue;
-
-      if (current != frame.endValue && loopContinues) {
-        resumeAt(frame.body);
-      } else {
-        forLoopStackPtr--;
-      }
-    }
+    rememberNext(line, varName);
+    executeNextCounter(varName);
     break;
   }
 
@@ -334,5 +295,51 @@ void executeSingleStatement(String line, int offset) {
   default:
     executeAssignment(line, false);
     break;
+  }
+}
+
+// A bare NEXT resolves the active counter each time the line is reached.
+void executeNextCounter(const String& name) {
+  const String& varName = !name.length() && forLoopStackPtr >= 0
+      ? forLoopStack[forLoopStackPtr].varName : name;
+  if (gosubStackPtr >= 0 && forLoopStackPtr <= gosubStack[gosubStackPtr].forTop) {
+    runtimeError("NEXT without matching FOR");
+    return;
+  }
+  if (forLoopStackPtr < 0 || forLoopStack[forLoopStackPtr].varName != varName) {
+    runtimeError("NEXT without matching FOR");
+  } else {
+    const double current = getVariableValue(varName);
+    auto& frame = forLoopStack[forLoopStackPtr];
+    const double step = frame.stepValue;
+    // Compute from the origin to avoid accumulating rounding errors.
+    // A BASIC assignment to the counter starts a new sequence.
+    if (current != fma(frame.steps, step, frame.origin)) {
+      frame.origin = current;
+      frame.steps = 0;
+    }
+    // The product alone may overflow even when the sum is representable.
+    double val = fma(++frame.steps, step, frame.origin);
+    if (!std::isfinite(val)) {
+      runtimeError("FOR counter overflow");
+      return;
+    }
+    if (current != frame.endValue && val == current) {
+      runtimeError("FOR STEP too small to advance counter");
+      return;
+    }
+    // Allow rounding at the endpoint, never a substantial part of a step.
+    const double scale = fmax(fabs(frame.origin), fmax(fabs(val), fabs(step)));
+    const double tolerance = fmin(4 * DBL_EPSILON * scale, fabs(step) / 8);
+    if (current != frame.endValue && fabs(val - frame.endValue) <= tolerance)
+      val = frame.endValue;
+    setVariableValue(varName, val);
+    const bool loopContinues = step > 0 ? val <= frame.endValue : val >= frame.endValue;
+
+    if (current != frame.endValue && loopContinues) {
+      resumeAt(frame.body);
+    } else {
+      forLoopStackPtr--;
+    }
   }
 }

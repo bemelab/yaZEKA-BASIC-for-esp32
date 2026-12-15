@@ -9,7 +9,7 @@
 // Compound statements, ELSE and resumed branches keep the normal parser.
 namespace {
 constexpr int capacity = 16;
-enum class Op : uint8_t { Empty, Assign, Next, StoreArray, GuardedAssign };
+enum class Op : uint8_t { Empty, Assign, Next, StoreArray, GuardedAssign, Call, Return };
 struct Entry {
   String operand;
   String argument;  // Guard or subscript, evaluated again on every visit.
@@ -74,12 +74,21 @@ void rememberNext(const String& line, const String& name) {
   remember(line, Op::Next, name, -1);
 }
 
+// Listing positions stay fixed during RUN. A negative target denotes RETURN.
+void rememberCall(const String& line, int destination) {
+  remember(line, destination < 0 ? Op::Return : Op::Call, "", destination);
+}
+
 bool executePreparedLine() {
   const Entry& entry = entries[pc % capacity];
   if (entry.op == Op::Empty || entry.line != pc) return false;
   afterStatement = {pc, -1, static_cast<int>(programLines[pc].length()), false};
   if (entry.op == Op::Next) {
     executeNextCounter(entry.operand);
+  } else if (entry.op == Op::Call) {
+    callSubroutine(entry.target);
+  } else if (entry.op == Op::Return) {
+    returnFromSubroutine();
   } else {
     if (!validVariableIndex(entry.target)) return false;
     int subscript = 0;

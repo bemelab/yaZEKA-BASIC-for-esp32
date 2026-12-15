@@ -14,3 +14,6 @@ void executeNextCounter(const String& name);
 void rememberAssignment(const String& line, const String& name, const String& rhs,
                         const String* subscript = nullptr);
 void rememberNext(const String& line, const String& name);
+void rememberCall(const String& line, int destination);
+void callSubroutine(int destination);
+void returnFromSubroutine();

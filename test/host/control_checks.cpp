@@ -19,6 +19,22 @@ static std::string runCase(std::initializer_list<const char*> lines) {
 
 void controlChecks() {
   newProgram();
+  for (auto line : {"10 FOR K=1 TO 3", "20 GOSUB 60", "30 NEXT K", "40 END",
+                    "60 RETURN"}) storeLine(line);
+  startProgram();
+  for (int i = 0; i < 4; ++i) loop();
+  String::substringCalls = 0;
+  loop();
+  loop();
+  assert(pc == 2 && gosubStackPtr == -1 && String::substringCalls == 0);
+  for (int i = 0; i < 8 && programState == RUNNING; ++i) loop();
+  assert(programState == IDLE && !runtimeFailed);
+  storeLine("60");
+  startProgram();
+  loop();
+  loop();
+  assert(runtimeFailed && gosubStackPtr == -1);
+  newProgram();
   for (auto line : {"10 A=0", "20 FOR I=1 TO 3", "30 A=A+1", "40 NEXT I"})
     storeLine(line);
   startProgram();

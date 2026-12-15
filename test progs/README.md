@@ -1,6 +1,6 @@
 # yaZEKA BASIC test programs
 
-This snapshot contains 138 BASIC listings. Seven speed tests and two reliability tests were added after the initial snapshot. The 36 files from revision eb1c085 are byte-for-byte copies. The remaining listings were extracted from review probes and ESP32 serial sessions. Automated tests still use [the original test directory](../test/).
+This snapshot contains 140 BASIC listings. Nine speed tests and two reliability tests were added after the initial snapshot. The 36 files from revision eb1c085 are byte-for-byte copies. The remaining listings were extracted from review probes and ESP32 serial sessions. Automated tests still use [the original test directory](../test/).
 
 Back up the current BASIC program before using NEW. Load one listing at a time and type RUN. Some tests deliberately trigger errors, exhaust memory or wait for input. The depth limit is 32, so levels 33 and 34 should report overflow. For domains.bas, select the case with T before running.
 
@@ -159,7 +159,10 @@ See the [board checks](../test/board_checks.py), [program runner](../test/run_pr
 - [40_empty-branch.bas](review/v4/40_empty-branch.bas)
 - [41_print-control.bas](review/v4/41_print-control.bas)
 
-## Speed tests (7)
+## Speed tests (9)
+
+- [lookup.bas](stress/speed/lookup.bas)
+- [constant.bas](stress/speed/constant.bas)
 
 - [add.bas](stress/speed/add.bas)
 - [array.bas](stress/speed/array.bas)

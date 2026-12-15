@@ -37,7 +37,8 @@ def benchmark(device):
     for name, result, counter in [
         ("empty",0,100001), ("add",100000,100001), ("assign",100000,100001),
         ("array",10000,10001), ("call",10000,10001), ("branch",10000,10001),
-        ("trig",1,10001), ("cache",10,None)
+        ("trig",1,10001), ("cache",10,None),
+        ("lookup",30001,30001), ("constant",48,30001)
     ]:
         cmd("NEW","OK")
         root = Path(__file__).parent

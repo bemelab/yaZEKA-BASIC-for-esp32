@@ -74,6 +74,10 @@ Performance improvement from clean 3734bfc. The second B(K)=K and IF K<3 THEN A=
 
 Performance improvement from clean 5570969. The second NEXT I in the three-iteration loop still normalized the name. String::uppercaseCalls == 0 failed in control_checks.cpp before this change. FOR records the variable index. Small integral loops advance exactly by addition until the counter changes externally. The original fused calculation handles fractional, modified and large counters. The focused check, descending and reassigned counter cases, full host suite and esp32dev build passed. [Board results](test/stress/SPEED.md).
 
+## 93 · Prepared GOSUB and RETURN
+
+Performance improvement from clean a81e1bb. The second GOSUB 60 and RETURN still split text. The pc, stack and zero-substring assertion in test/host/control_checks.cpp failed before caching whole-line destinations. Both paths share the original stack checks and continuation handling. The focused test including target deletion, full host suite and esp32dev build passed. COM15 measured 2204 to 415 ms for 10000 calls. See [measurements](test/stress/OPTIMIZATIONS.md).
+
 ## New entry template
 
 - ID and classification

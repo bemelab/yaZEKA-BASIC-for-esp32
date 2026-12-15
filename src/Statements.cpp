@@ -11,7 +11,7 @@
 #include "StringFunctions.h"
 
 // Validate the complete target before modifying either stack or PC.
-static void jumpToLine(const String& target, bool subroutine = false) {
+static void jumpToLine(const String& target, const String* call = nullptr) {
   const int number = parseLineNumber(target);
   if (!number) return;
   int destination = findLineIndex(number);
@@ -19,13 +19,32 @@ static void jumpToLine(const String& target, bool subroutine = false) {
     runtimeError("Undefined line");
     return;
   }
-  if (subroutine) {
-    if (!checkStackSpace(gosubStackPtr, MAX_GOSUB_DEPTH, "GOSUB")) return;
-    gosubStack[++gosubStackPtr] = {afterStatement, static_cast<int8_t>(forLoopStackPtr),
-                                   static_cast<int8_t>(whileLoopStackPtr)};
+  if (call) {
+    rememberCall(*call, destination);
+    callSubroutine(destination);
+  } else {
+    pc = destination;
+    jumped = true;
   }
+}
+
+void callSubroutine(int destination) {
+  if (!checkStackSpace(gosubStackPtr, MAX_GOSUB_DEPTH, "GOSUB")) return;
+  gosubStack[++gosubStackPtr] = {afterStatement, static_cast<int8_t>(forLoopStackPtr),
+                                 static_cast<int8_t>(whileLoopStackPtr)};
   pc = destination;
   jumped = true;
+}
+
+void returnFromSubroutine() {
+  if (gosubStackPtr < 0) {
+    runtimeError("RETURN without GOSUB");
+    return;
+  }
+  const CallFrame& call = gosubStack[gosubStackPtr--];
+  forLoopStackPtr = call.forTop;
+  whileLoopStackPtr = call.whileTop;
+  resumeAt(call.resume);
 }
 
 void executeRandomize(const String& args) {
@@ -279,20 +298,13 @@ void executeSingleStatement(String line, int offset) {
   }
 
   case CMD_GOSUB:
-    jumpToLine(args, true);
+    jumpToLine(args, &line);
     break;
 
-  case CMD_RETURN: {
-    if (gosubStackPtr < 0) {
-      runtimeError("RETURN without GOSUB");
-    } else {
-      const CallFrame& call = gosubStack[gosubStackPtr--];
-      forLoopStackPtr = call.forTop;
-      whileLoopStackPtr = call.whileTop;
-      resumeAt(call.resume);
-    }
+  case CMD_RETURN:
+    rememberCall(line, -1);
+    returnFromSubroutine();
     break;
-  }
 
   case CMD_LET:
     executeAssignment(args, false);

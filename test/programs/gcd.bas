@@ -1,0 +1,6 @@
+10 REM Euclidean algorithm
+20 A=1071:B=462
+30 WHILE B<>0
+40 T=A%B:A=B:B=T
+50 WEND
+60 PRINT A

@@ -36,6 +36,10 @@ At the checkpoint the host suite passed, including 21 stack cases, 2,000 malform
 - **Before** · Despite the failed assertion, the prototype announced success and started PlatformIO. The batch threshold check could miss a negative Windows process status.
 - **After** · Both scripts check for any nonzero result. The isolated experiment returned 1 and stopped before PlatformIO. The unchanged interpreter passed the complete host suite and esp32dev build with exit code 0.
 
+## 73 · Physical application examples
+
+Enhancement based on `3957042`. [Twelve BASIC programs](test/programs/README.md) passed twice on the physical board, with identical results. The suite includes interactive input, recursive calls, numeric arrays, strings and deliberate error recovery. The full desktop suite and esp32dev build also passed. No interpreter code changed.
+
 ## New entry template
 
 - ID and classification

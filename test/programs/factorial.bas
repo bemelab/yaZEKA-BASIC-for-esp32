@@ -1,0 +1,10 @@
+10 REM Recursive factorial using nested calls
+20 N=10:P=1
+30 GOSUB 100
+40 PRINT P
+50 END
+100 IF N<=1 THEN RETURN
+110 N=N-1
+120 GOSUB 100
+130 N=N+1:P=P*N
+140 RETURN

@@ -1,0 +1,6 @@
+10 REM Check both angle modes and a vector length
+20 DEG
+30 PRINT SIN(30):PRINT ACOT(0)
+40 PRINT HYPOT(3,4)
+50 RAD
+60 PRINT COS(PI):PRINT DEG(PI)

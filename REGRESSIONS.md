@@ -1,0 +1,49 @@
+# Regression register
+
+**Checkpoint** Â· `4c95853` captures the modular interpreter through review 4. Its parent `2888f20` is the last committed single-file version. Intermediate edits were combined, so individual introduction commits cannot be recovered from this history alone.
+
+## Evidence rules
+
+| Classification | Evidence required |
+|---|---|
+| Pre-existing | The same behavior or faulty implementation is present in an older identified revision. |
+| Regression | Identify a formerly working case and the change that broke it. Record the last passing and first failing revisions when available. |
+| Enhancement | A new rule or feature is proposed. Record the compatibility decision and an acceptance test. |
+| Unconfirmed | The symptom is known but attribution is incomplete. Keep this status until evidence supports a stronger claim. |
+
+## Historical examples
+
+| ID | Origin | Evidence | Regression coverage at 4c95853 |
+|---|---|---|---|
+| 40 | Pre-existing | `2888f20:src/main.cpp` line 1580 used an absolute tolerance for equality while ordering used direct comparisons. | [All six comparisons](test/host/math_checks.cpp) |
+| 46 | Regression in the fractional-step rewrite | The separate product overflowed before adding the origin. A reconstructed negative control isolates that calculation. The exact introducing commit is unavailable. | [Ascending and descending endpoints](test/host/review3.cpp) |
+| 48 | Pre-existing | `2888f20:src/main.cpp` line 1656 squared both operands before computing the square root. | [HYPOT scale checks](test/host/math_checks.cpp) |
+| 56 | Pre-existing | `2888f20:src/main.cpp` line 3059 accepted NEW without inspecting its arguments. | [Listing and variable protection](test/host/review4.cpp) |
+| 57 | Unconfirmed origin | The later skip scanner missed conditional delimiters. No archived passing revision establishes the first regression. | [Skipped IF cases](test/host/review4.cpp) |
+| 59 | Unconfirmed origin | Review 4 confirmed different evaluation behavior at cache occupancies 49 and 50. | [101 cache occupancies](test/host/review4.cpp) |
+| 67 | Enhancement | The language now requires integer array bounds and coordinates. | [Fractional indices and resize preservation](test/host/review4.cpp) |
+
+## Verification
+
+From the repository root on Windows run `test\verify.cmd`. It locates MSVC, runs the full desktop suite and builds the esp32dev target using PlatformIO. The command reports the starting revision and working tree status. A nonzero result stops the sequence. It performs no upload and does not run board tests.
+
+At the checkpoint the host suite passed, including 21 stack cases, 2,000 malformed expressions, 1,000 mixed-loop reset cycles, 101 cache occupancies and 2,646 fractional loop cases. The build used 57,600 bytes of static RAM and 349,557 bytes of flash. Board items 15, 18, 27 and 52 remain pending.
+
+## 72 · Stop verification on test failure
+
+- **Classification** · Defect in the new verification wrapper under development, based on `4c95853`. The interpreter was unchanged.
+- **Reproduction** · In a disposable project copy only, replace `fma(++frame.steps, step, frame.origin)` in Statements.cpp with `frame.origin + (++frame.steps * step)`. Run `test\verify.cmd`. The [endpoint checks](test/host/review3.cpp) must fail for both directions and the [decimal grid](test/host/review4.cpp) must detect a mismatch.
+- **Before** · Despite the failed assertion, the prototype announced success and started PlatformIO. The batch threshold check could miss a negative Windows process status.
+- **After** · Both scripts check for any nonzero result. The isolated experiment returned 1 and stopped before PlatformIO. The unchanged interpreter passed the complete host suite and esp32dev build with exit code 0.
+
+## New entry template
+
+- ID and classification
+- Starting revision and any relevant uncommitted changes
+- Minimal input, expected result and actual output
+- Failing assertion and test file before the correction
+- Cause and compatibility impact
+- Passing focused check, full host results and build result
+- Commit subject with issue ID and any remaining hardware checks
+
+See [the change workflow](AGENTS.md). Keep each entry with its correction. Use the issue ID in the commit subject to look up its hash without modifying an existing commit.

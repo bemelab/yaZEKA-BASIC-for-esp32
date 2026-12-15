@@ -1,0 +1,442 @@
+#include <cmath>
+#include "Program.h"
+#include "Arrays.h"
+#include "Expressions.h"
+#include "Calculator.h"
+#include "BasicConfig.h"
+#include "Variables.h"
+#include "StringFunctions.h"
+
+// =================================================================
+// TOKENIZED POSTFIX SYSTEM - No more string parsing!
+// =================================================================
+// Token types for postfix evaluation
+enum PostfixTokenType : uint8_t {
+  PT_NUMBER = 1,    // Literal number
+  PT_VAR,           // Variable (index in varIndex)
+  PT_PI, PT_E,      // Constants
+  // Binary operators
+  PT_ADD, PT_SUB, PT_MUL, PT_DIV, PT_MOD, PT_POW,
+  PT_LT, PT_GT, PT_LE, PT_GE, PT_EQ, PT_NE,
+  PT_AND, PT_OR, PT_XOR,
+  // Unary functions (one argument)
+  PT_SIN, PT_COS, PT_TAN, PT_ASIN, PT_ACOS, PT_ATAN, PT_ATN,
+  PT_SIND, PT_COSD, PT_TAND, PT_ASIND, PT_ACOSD, PT_ATAND,
+  PT_SEC, PT_CSC, PT_COT, PT_ASEC, PT_ACSC, PT_ACOT,
+  PT_SECD, PT_CSCD, PT_COTD, PT_ASECD, PT_ACSCD, PT_ACOTD,
+  PT_SINH, PT_COSH, PT_TANH, PT_ASINH, PT_ACOSH, PT_ATANH,
+  PT_LN, PT_LOG, PT_LOG2, PT_EXP, PT_SQRT, PT_SQR,
+  PT_ABS, PT_FLOOR, PT_CEIL, PT_ROUND, PT_INT, PT_FIX, PT_FRAC,
+  PT_SGN, PT_NOT, PT_RND, PT_FACT, PT_MILLIS,
+  PT_RAD_CONV, PT_DEG_CONV,  // Conversions
+  // Two-argument functions
+  PT_MIN, PT_MAX, PT_HYPOT, PT_ATAN2, PT_ATAN2D, PT_POW_FUNC,
+  // String functions that return numbers
+  PT_LEN, PT_ASC, PT_VAL, PT_INSTR,
+  // Array access
+  PT_GET1, PT_GET2, PT_GET3,
+  PT_NEG
+};
+
+// Single postfix token - optimized for size
+struct PostfixToken {
+  uint8_t type;
+  int8_t varIndex;    // For PT_VAR, PT_GET1/2/3 (cached variable/array index)
+};
+
+// Compiled expression (tokenized postfix)
+#define MAX_POSTFIX_TOKENS 32
+struct CompiledExpr {
+  // Store doubles only for numeric literals, in evaluation order.
+  // Expressions exceeding either cache capacity are streamed in full.
+  double literals[MAX_POSTFIX_TOKENS / 2];
+  PostfixToken tokens[MAX_POSTFIX_TOKENS];
+  uint8_t count;
+  bool compiled;
+};
+
+// Cache of compiled expressions
+#define MAX_COMPILED_EXPR 50
+CompiledExpr compiledExprs[MAX_COMPILED_EXPR];
+
+
+// Lookup function name to token type
+uint8_t funcNameToToken(const String& name) {
+  if (name == "RAD") return PT_RAD_CONV;
+  if (name == "DEG") return PT_DEG_CONV;
+  if (name == "SIN") return PT_SIN;
+  if (name == "COS") return PT_COS;
+  if (name == "TAN") return PT_TAN;
+  if (name == "ASIN") return PT_ASIN;
+  if (name == "ACOS") return PT_ACOS;
+  if (name == "ATAN") return PT_ATAN;
+  if (name == "ATN") return PT_ATN;
+  if (name == "SIND") return PT_SIND;
+  if (name == "COSD") return PT_COSD;
+  if (name == "TAND") return PT_TAND;
+  if (name == "ASIND") return PT_ASIND;
+  if (name == "ACOSD") return PT_ACOSD;
+  if (name == "ATAND") return PT_ATAND;
+  if (name == "SEC") return PT_SEC;
+  if (name == "CSC") return PT_CSC;
+  if (name == "COT") return PT_COT;
+  if (name == "ASEC") return PT_ASEC;
+  if (name == "ACSC") return PT_ACSC;
+  if (name == "ACOT") return PT_ACOT;
+  if (name == "SECD") return PT_SECD;
+  if (name == "CSCD") return PT_CSCD;
+  if (name == "COTD") return PT_COTD;
+  if (name == "ASECD") return PT_ASECD;
+  if (name == "ACSCD") return PT_ACSCD;
+  if (name == "ACOTD") return PT_ACOTD;
+  if (name == "SINH") return PT_SINH;
+  if (name == "COSH") return PT_COSH;
+  if (name == "TANH") return PT_TANH;
+  if (name == "ASINH") return PT_ASINH;
+  if (name == "ACOSH") return PT_ACOSH;
+  if (name == "ATANH") return PT_ATANH;
+  if (name == "LN") return PT_LN;
+  if (name == "LOG") return PT_LOG;
+  if (name == "LOG2") return PT_LOG2;
+  if (name == "EXP") return PT_EXP;
+  if (name == "SQRT") return PT_SQRT;
+  if (name == "SQR") return PT_SQR;
+  if (name == "ABS") return PT_ABS;
+  if (name == "FLOOR") return PT_FLOOR;
+  if (name == "CEIL") return PT_CEIL;
+  if (name == "ROUND") return PT_ROUND;
+  if (name == "INT") return PT_INT;
+  if (name == "FIX") return PT_FIX;
+  if (name == "FRAC") return PT_FRAC;
+  if (name == "SGN") return PT_SGN;
+  if (name == "NOT") return PT_NOT;
+  if (name == "RND") return PT_RND;
+  if (name == "FACT") return PT_FACT;
+  if (name == "MILLIS") return PT_MILLIS;
+  if (name == "MIN") return PT_MIN;
+  if (name == "MAX") return PT_MAX;
+  if (name == "HYPOT") return PT_HYPOT;
+  if (name == "ATAN2") return PT_ATAN2;
+  if (name == "ATAN2D") return PT_ATAN2D;
+  if (name == "POW") return PT_POW_FUNC;
+  return 0;  // Unknown
+}
+
+bool isRadiansMode = true;
+
+// =================================================================
+// FAST TOKENIZED POSTFIX EVALUATOR
+// =================================================================
+// Both cached and streamed instructions use the same token decoder.
+static void decodeToken(const String& t, PostfixToken& tok, double& number, bool compiling = false) {
+  // Check for number
+  if (isDigit(t.charAt(0)) || t.charAt(0) == '.' ||
+      (t.charAt(0) == '-' && t.length() > 1 && (isDigit(t.charAt(1)) || t.charAt(1) == '.'))) {
+    tok.type = PT_NUMBER;
+    number = t.toDouble();
+  }
+  // Constants
+  else if (t.equalsIgnoreCase("PI")) { tok.type = PT_PI; }
+  else if (t.equalsIgnoreCase("E") && t.length() == 1) { tok.type = PT_E; }
+  // Variable
+  else if (t.startsWith("VAR_")) {
+    tok.type = PT_VAR;
+    String varName = t.substring(4);
+    tok.varIndex = compiling ? findVariable(varName) : getOrCreateVariable(varName);
+    if (tok.varIndex < 0) return;
+  }
+  // Operators
+  else if (t == "~") { tok.type = PT_NEG; }
+  else if (t == "+") { tok.type = PT_ADD; }
+  else if (t == "-") { tok.type = PT_SUB; }
+  else if (t == "*") { tok.type = PT_MUL; }
+  else if (t == "/") { tok.type = PT_DIV; }
+  else if (t == "%") { tok.type = PT_MOD; }
+  else if (t == "^") { tok.type = PT_POW; }
+  else if (t == "<") { tok.type = PT_LT; }
+  else if (t == ">") { tok.type = PT_GT; }
+  else if (t == "<=") { tok.type = PT_LE; }
+  else if (t == ">=") { tok.type = PT_GE; }
+  else if (t == "=" || t == "==") { tok.type = PT_EQ; }
+  else if (t == "<>" || t == "!=") { tok.type = PT_NE; }
+  else if (t == "AND") { tok.type = PT_AND; }
+  else if (t == "OR") { tok.type = PT_OR; }
+  else if (t == "XOR") { tok.type = PT_XOR; }
+  // Array access
+  else if (t.startsWith("GET1_")) {
+    tok.type = PT_GET1;
+    String arrName = t.substring(5);
+    tok.varIndex = findVariable(arrName);
+    if (!compiling && tok.varIndex < 0) { runtimeError("Undefined array"); return; }
+  }
+  else if (t.startsWith("GET2_")) {
+    tok.type = PT_GET2;
+    String arrName = t.substring(5);
+    tok.varIndex = findVariable(arrName);
+    if (!compiling && tok.varIndex < 0) { runtimeError("Undefined array"); return; }
+  }
+  else if (t.startsWith("GET3_")) {
+    tok.type = PT_GET3;
+    String arrName = t.substring(5);
+    tok.varIndex = findVariable(arrName);
+    if (!compiling && tok.varIndex < 0) { runtimeError("Undefined array"); return; }
+  }
+  // Functions
+  else {
+    String ut = t;
+    ut.toUpperCase();
+    uint8_t ft = funcNameToToken(ut);
+    if (ft != 0) {
+      tok.type = ft;
+    } else {
+      runtimeError("Invalid expression token");
+    }
+  }
+}
+
+static void compilePostfix(const String& postfix, CompiledExpr& ce) {
+  ce.compiled = false;
+  ce.count = 0;
+  int start = 0, literalCount = 0;
+  while (start < (int)postfix.length()) {
+    if (ce.count == MAX_POSTFIX_TOKENS) return;
+    int end = postfix.indexOf(' ', start);
+    if (end < 0) end = postfix.length();
+    double number = 0;
+    PostfixToken& token = ce.tokens[ce.count];
+    decodeToken(postfix.substring(start, end), token, number, true);
+    // Resolve unknown names in evaluation order. Compilation cannot create
+    // variables or report an array error ahead of an earlier failing token.
+    if ((token.type == PT_VAR || token.type == PT_GET1 || token.type == PT_GET2 ||
+         token.type == PT_GET3) && token.varIndex < 0) return;
+    if (runtimeFailed) return;
+    if (token.type == PT_NUMBER) {
+      if (literalCount == MAX_POSTFIX_TOKENS / 2) return;
+      ce.literals[literalCount++] = number;
+    }
+    ++ce.count;
+    start = end + 1;
+  }
+  ce.compiled = true;
+}
+
+// Evaluation is synchronous. No nested evaluation occurs inside an instruction.
+static double evalStack[STACK_SIZE];
+static int evalStackPtr = 0;
+
+static void epush(double value) {
+  if (runtimeFailed) return;
+  if (!std::isfinite(value)) {
+    runtimeError("Math domain or range error");
+  } else if (evalStackPtr >= STACK_SIZE) {
+    runtimeError("Expression stack overflow");
+  } else {
+    evalStack[evalStackPtr++] = value;
+  }
+}
+
+static double epop() {
+  if (evalStackPtr > 0) return evalStack[--evalStackPtr];
+  runtimeError("Missing operand");
+  return 0;
+}
+
+static double degreeAngle(double degrees) {
+  return fmod(degrees, 360.0) * (PI_CONST / 180.0);
+}
+
+// Stream uncached and long expressions without allocating an unbounded token array.
+static double evaluate(const CompiledExpr* compiled, const String* postfix, bool isRad) {
+  evalStackPtr = 0;
+  double v1, v2, res;
+  int cursor = 0, literal = 0;
+  while (!runtimeFailed && (compiled ? cursor < compiled->count : cursor < (int)postfix->length())) {
+    PostfixToken token{};
+    double number = 0;
+    if (!compiled) {
+      int end = postfix->indexOf(' ', cursor);
+      if (end < 0) end = postfix->length();
+      decodeToken(postfix->substring(cursor, end), token, number);
+      if (runtimeFailed) return NAN;
+      cursor = end + 1;
+    }
+    const PostfixToken& t = compiled ? compiled->tokens[cursor++] : token;
+    switch (t.type) {
+      case PT_NUMBER: epush(compiled ? compiled->literals[literal++] : number); break;
+      case PT_PI: epush(PI_CONST); break;
+      case PT_E: epush(E_CONST); break;
+      case PT_VAR:
+        if (!validVariableIndex(t.varIndex)) {
+          runtimeError("Invalid variable index");
+          return NAN;
+        }
+        epush(variables[t.varIndex].value);
+        break;
+
+      // Binary operators
+      case PT_NEG: epush(-epop()); break;
+      case PT_RAD_CONV: epush(epop() * (PI_CONST / 180.0)); break;
+      case PT_DEG_CONV: epush(epop() * (180.0 / PI_CONST)); break;
+      case PT_ADD: v2 = epop(); v1 = epop(); epush(v1 + v2); break;
+      case PT_SUB: v2 = epop(); v1 = epop(); epush(v1 - v2); break;
+      case PT_MUL: v2 = epop(); v1 = epop(); epush(v1 * v2); break;
+      case PT_DIV: v2 = epop(); v1 = epop(); if (!v2) runtimeError("Division by zero"); else epush(v1 / v2); break;
+      case PT_MOD: v2 = epop(); v1 = epop(); if (!v2) runtimeError("Division by zero"); else epush(fmod(v1, v2)); break;
+      case PT_POW: v2 = epop(); v1 = epop(); epush(pow(v1, v2)); break;
+
+      // Comparisons
+      case PT_LT: v2 = epop(); v1 = epop(); epush(v1 < v2 ? 1 : 0); break;
+      case PT_GT: v2 = epop(); v1 = epop(); epush(v1 > v2 ? 1 : 0); break;
+      case PT_LE: v2 = epop(); v1 = epop(); epush(v1 <= v2 ? 1 : 0); break;
+      case PT_GE: v2 = epop(); v1 = epop(); epush(v1 >= v2 ? 1 : 0); break;
+      case PT_EQ: v2 = epop(); v1 = epop(); epush(v1 == v2 ? 1 : 0); break;
+      case PT_NE: v2 = epop(); v1 = epop(); epush(v1 != v2 ? 1 : 0); break;
+
+      // Logical
+      case PT_AND: v2 = epop(); v1 = epop(); epush((v1 != 0 && v2 != 0) ? 1 : 0); break;
+      case PT_OR: v2 = epop(); v1 = epop(); epush((v1 != 0 || v2 != 0) ? 1 : 0); break;
+      case PT_XOR: v2 = epop(); v1 = epop(); epush(((v1 != 0) != (v2 != 0)) ? 1 : 0); break;
+
+      // Trig (mode dependent)
+      case PT_SIN: v1 = epop(); epush(isRad ? sin(v1) : sin(degreeAngle(v1))); break;
+      case PT_COS: v1 = epop(); epush(isRad ? cos(v1) : cos(degreeAngle(v1))); break;
+      case PT_TAN: v1 = epop(); epush(isRad ? tan(v1) : tan(degreeAngle(v1))); break;
+      case PT_ASIN: v1 = epop(); epush(isRad ? asin(v1) : asin(v1) * 180.0 / PI_CONST); break;
+      case PT_ACOS: v1 = epop(); epush(isRad ? acos(v1) : acos(v1) * 180.0 / PI_CONST); break;
+      case PT_ATAN: case PT_ATN: v1 = epop(); epush(isRad ? atan(v1) : atan(v1) * 180.0 / PI_CONST); break;
+
+      // Trig (always degrees)
+      case PT_SIND: v1 = epop(); epush(sin(degreeAngle(v1))); break;
+      case PT_COSD: v1 = epop(); epush(cos(degreeAngle(v1))); break;
+      case PT_TAND: v1 = epop(); epush(tan(degreeAngle(v1))); break;
+      case PT_ASIND: v1 = epop(); epush(asin(v1) * 180.0 / PI_CONST); break;
+      case PT_ACOSD: v1 = epop(); epush(acos(v1) * 180.0 / PI_CONST); break;
+      case PT_ATAND: v1 = epop(); epush(atan(v1) * 180.0 / PI_CONST); break;
+
+      // Reciprocal trig
+      case PT_SEC: v1 = epop(); res = isRad ? cos(v1) : cos(degreeAngle(v1)); epush(res == 0 ? NAN : 1.0 / res); break;
+      case PT_CSC: v1 = epop(); res = isRad ? sin(v1) : sin(degreeAngle(v1)); epush(res == 0 ? NAN : 1.0 / res); break;
+      case PT_COT: v1 = epop(); res = isRad ? tan(v1) : tan(degreeAngle(v1)); epush(res == 0 ? NAN : 1.0 / res); break;
+      case PT_SECD: v1 = epop(); res = cos(degreeAngle(v1)); epush(res == 0 ? NAN : 1.0 / res); break;
+      case PT_CSCD: v1 = epop(); res = sin(degreeAngle(v1)); epush(res == 0 ? NAN : 1.0 / res); break;
+      case PT_COTD: v1 = epop(); res = tan(degreeAngle(v1)); epush(res == 0 ? NAN : 1.0 / res); break;
+
+      // Inverse reciprocal
+      case PT_ASEC: v1 = epop(); epush(v1 == 0 ? NAN : (isRad ? acos(1.0/v1) : acos(1.0/v1) * 180.0 / PI_CONST)); break;
+      case PT_ACSC: v1 = epop(); epush(v1 == 0 ? NAN : (isRad ? asin(1.0/v1) : asin(1.0/v1) * 180.0 / PI_CONST)); break;
+      case PT_ACOT: v1 = epop(); epush(v1 == 0 ? (isRad ? PI_CONST/2 : 90.0) : (isRad ? atan(1.0/v1) : atan(1.0/v1) * 180.0 / PI_CONST)); break;
+      case PT_ASECD: v1 = epop(); epush(v1 == 0 ? NAN : acos(1.0/v1) * 180.0 / PI_CONST); break;
+      case PT_ACSCD: v1 = epop(); epush(v1 == 0 ? NAN : asin(1.0/v1) * 180.0 / PI_CONST); break;
+      case PT_ACOTD: v1 = epop(); epush(v1 == 0 ? 90.0 : atan(1.0/v1) * 180.0 / PI_CONST); break;
+
+      // Hyperbolic
+      case PT_SINH: v1 = epop(); epush(sinh(v1)); break;
+      case PT_COSH: v1 = epop(); epush(cosh(v1)); break;
+      case PT_TANH: v1 = epop(); epush(tanh(v1)); break;
+      case PT_ASINH: v1 = epop(); epush(asinh(v1)); break;
+      case PT_ACOSH: v1 = epop(); epush(acosh(v1)); break;
+      case PT_ATANH: v1 = epop(); epush(atanh(v1)); break;
+
+      // Math
+      case PT_LN: v1 = epop(); epush(log(v1)); break;
+      case PT_LOG: v1 = epop(); epush(log10(v1)); break;
+      case PT_LOG2: v1 = epop(); epush(log(v1) / log(2.0)); break;
+      case PT_EXP: v1 = epop(); epush(exp(v1)); break;
+      case PT_SQRT: case PT_SQR: v1 = epop(); epush(sqrt(v1)); break;
+      case PT_ABS: v1 = epop(); epush(fabs(v1)); break;
+      case PT_FLOOR: v1 = epop(); epush(floor(v1)); break;
+      case PT_CEIL: v1 = epop(); epush(ceil(v1)); break;
+      case PT_ROUND: v1 = epop(); epush(round(v1)); break;
+      case PT_INT: v1 = epop(); epush(v1 >= 0 ? floor(v1) : ceil(v1)); break;
+      case PT_FIX: v1 = epop(); epush(trunc(v1)); break;
+      case PT_FRAC: v1 = epop(); epush(v1 - trunc(v1)); break;
+      case PT_SGN: v1 = epop(); epush(v1 > 0 ? 1 : (v1 < 0 ? -1 : 0)); break;
+      case PT_NOT: v1 = epop(); epush(v1 == 0 ? 1 : 0); break;
+      case PT_RND: v1 = epop(); epush((double)random(10000) / 10000.0 * v1); break;
+      case PT_MILLIS: epop(); epush((double)millis()); break;
+      case PT_FACT: {
+        int n = roundToInt(trunc(epop()));
+        if (n < 0) epush(NAN);
+        else if (n > 170) epush(INFINITY);
+        else { res = 1; for (int j = 2; j <= n; j++) res *= j; epush(res); }
+        break;
+      }
+
+      // Two-argument functions
+      case PT_MIN: v2 = epop(); v1 = epop(); epush(v1 < v2 ? v1 : v2); break;
+      case PT_MAX: v2 = epop(); v1 = epop(); epush(v1 > v2 ? v1 : v2); break;
+      case PT_HYPOT: v2 = epop(); v1 = epop(); epush(hypot(v1, v2)); break;
+      case PT_ATAN2: v2 = epop(); v1 = epop(); epush(isRad ? atan2(v1, v2) : atan2(v1, v2) * 180.0 / PI_CONST); break;
+      case PT_ATAN2D: v2 = epop(); v1 = epop(); epush(atan2(v1, v2) * 180.0 / PI_CONST); break;
+      case PT_POW_FUNC: v2 = epop(); v1 = epop(); epush(pow(v1, v2)); break;
+
+      // Array access
+      case PT_GET1:
+      case PT_GET2:
+      case PT_GET3: {
+        const int rank = t.type == PT_GET1 ? 1 : (t.type == PT_GET2 ? 2 : 3);
+        int coords[3] = {};
+        for (int i = rank - 1; i >= 0; --i) coords[i] = arrayIndex(epop());
+        epush(readArray(t.varIndex, rank, coords));
+        break;
+      }
+
+      default:
+        runtimeError("Invalid expression token");
+        break;
+    }
+  }
+
+  if (runtimeFailed) return NAN;
+  if (evalStackPtr != 1) {
+    runtimeError("Invalid expression");
+    return NAN;
+  }
+  return epop();
+}
+
+double Calculator::evaluatePostfix(const String& postfix, bool isRad) {
+  return evaluate(nullptr, &postfix, isRad);
+}
+
+// Cache the full postfix text even if the compiled instruction buffer is too small.
+static double evaluateNumeric(const String& expr, bool isRad) {
+  int idx = 0;
+  while (idx < exprCacheCount && exprCache[idx].infix != expr) ++idx;
+  if (idx == MAX_EXPR_CACHE) return evalUncached(expr, isRad);
+  if (idx == exprCacheCount) {
+    bool dynamic = false;
+    String postfix = calculator.toPostfix(expr, &dynamic);
+    if (runtimeFailed) return NAN;
+    if (dynamic) return calculator.evaluatePostfix(postfix, isRad);
+    exprCache[idx].infix = expr;
+    exprCache[idx].postfix = postfix;
+    if (exprCache[idx].infix != expr || exprCache[idx].postfix != postfix) {
+      runtimeError("Out of memory");
+      return NAN;
+    }
+    if (idx < MAX_COMPILED_EXPR) {
+      compilePostfix(postfix, compiledExprs[idx]);
+      if (runtimeFailed) return NAN;
+    }
+    ++exprCacheCount;
+  }
+  if (idx < MAX_COMPILED_EXPR && compiledExprs[idx].compiled)
+    return evaluate(&compiledExprs[idx], nullptr, isRad);
+  return calculator.evaluatePostfix(exprCache[idx].postfix, isRad);
+}
+
+// Fast expression evaluation (uses compiled if available)
+double evalExprFast(const String& expr, bool isRad) {
+  if (runtimeFailed) return NAN;
+  return evaluateNumeric(expr, isRad);
+}
+
+void clearExprCache() {
+  // A failed compilation can also leave text in the first unused slot.
+  for (int i = 0; i < MAX_EXPR_CACHE && i <= exprCacheCount; ++i) {
+    releaseText(exprCache[i].infix);
+    releaseText(exprCache[i].postfix);
+  }
+  exprCacheCount = 0;
+}

@@ -1,0 +1,248 @@
+#include "Execution.h"
+#include "Console.h"
+#include "Program.h"
+#include "Commands.h"
+#include "Expressions.h"
+#include "Variables.h"
+#include "Arrays.h"
+#include "StringFunctions.h"
+
+static String inputBuffer = "";
+static const char* discardReason = nullptr;
+
+bool isProgramLineStart(String s) {
+  s.trim();
+  if (s.length() == 0) return false;
+  int i = 0;
+  while (i < s.length() && isDigit(s.charAt(i))) {
+    i++;
+  }
+  if (i == 0) return false;
+  if (i < s.length() && s.charAt(i) == '.') return false;
+  if (i == s.length()) return true;
+  return s.charAt(i) == ' ';
+}
+
+void executeImmediate(String line) {
+  runtimeFailed = false;
+  String safeLine = line;
+  safeLine.trim();
+  if (safeLine.length() == 0) return;
+
+  // Handle ' as comment
+  if (safeLine.startsWith("'")) return;
+
+  // Strip inline comments (but not in quotes)
+  int apoPos = -1;
+  bool inQuote = false;
+  for (int i = 0; i < safeLine.length(); i++) {
+    if (safeLine.charAt(i) == '"') inQuote = !inQuote;
+    if (!inQuote && safeLine.charAt(i) == '\'') {
+      apoPos = i;
+      break;
+    }
+  }
+  if (apoPos != -1) {
+    safeLine = safeLine.substring(0, apoPos);
+    safeLine.trim();
+  }
+  if (safeLine.length() == 0) return;
+
+  String command, args;
+  int firstSpace = safeLine.indexOf(' ');
+  if (firstSpace != -1) {
+    command = safeLine.substring(0, firstSpace);
+    args = safeLine.substring(firstSpace + 1);
+    if (args.length() + firstSpace + 1 != safeLine.length()) {
+      runtimeError("Out of memory");
+      return;
+    }
+  } else {
+    command = safeLine;
+    args = "";
+  }
+
+  args.trim();
+  if (args.length() && (command.equalsIgnoreCase("RAD") || command.equalsIgnoreCase("DEG") ||
+                        command.equalsIgnoreCase("NEW") || command.equalsIgnoreCase("BREAK") ||
+                        command.equalsIgnoreCase("RUN") || command.equalsIgnoreCase("LIST") ||
+                        command.equalsIgnoreCase("HELP") || command.equalsIgnoreCase("HEAP"))) {
+    runtimeError("Unexpected command argument");
+    return;
+  }
+  if (command.equalsIgnoreCase("LET")) {
+    executeAssignment(args, true);
+  } else if (command.equalsIgnoreCase("BREAK")) {
+    if (programState != IDLE) breakProgram();
+  } else if (command.equalsIgnoreCase("PRINT")) {
+    printExpressions(args);
+  } else if (command.equalsIgnoreCase("RUN")) {
+    startProgram();
+  } else if (command.equalsIgnoreCase("LIST")) {
+    listProgram();
+  } else if (command.equalsIgnoreCase("NEW")) {
+    newProgram();
+#ifdef ARDUINO_ARCH_ESP32
+  } else if (command.equalsIgnoreCase("HEAP")) {
+    Serial.print("Free bytes: ");
+    Serial.print(ESP.getFreeHeap());
+    Serial.print(" Largest block: ");
+    Serial.println(ESP.getMaxAllocHeap());
+#endif
+  } else if (command.equalsIgnoreCase("HELP")) {
+    Serial.println("=== yaZEKA BASIC HELP ===");
+    Serial.println("Commands: RUN, LIST, NEW, BREAK, HELP, HEAP");
+    Serial.println("Statements: LET, PRINT, INPUT, GOTO, GOSUB, RETURN");
+    Serial.println("Control: IF/THEN/ELSE, FOR/TO/STEP/NEXT, WHILE/WEND");
+    Serial.println("Arrays: DIM A(n), DIM B(x,y), DIM C(x,y,z) (inclusive bounds)");
+    Serial.println("Math: SIN COS TAN ASIN ACOS ATAN SQRT LOG EXP ABS");
+    Serial.println("      INT SGN RND MIN MAX POW FACT MILLIS");
+    Serial.println("String: LEFT$ RIGHT$ MID$ LEN ASC CHR$ STR$ VAL");
+    Serial.println("        UPPER$ LOWER$ INSTR STRING$ SPACE$ HEX$ BIN$");
+    Serial.println("Operators: + - * / ^ % AND OR XOR NOT < > <= >= = <>");
+    Serial.println("Modes: RAD, DEG, PREC n");
+    Serial.println("Use : to separate statements on one line");
+    Serial.println("Use \\ or newline to paste multiple lines");
+  } else if (command.equalsIgnoreCase("RANDOMIZE")) {
+    executeRandomize(args);
+    if (!runtimeFailed) Serial.println("Randomized.");
+  } else if (command.equalsIgnoreCase("RAD")) {
+    isRadiansMode = true;
+    Serial.println("Radian Mode.");
+  } else if (command.equalsIgnoreCase("DEG")) {
+    isRadiansMode = false;
+    Serial.println("Degree Mode.");
+  } else if (command.equalsIgnoreCase("PREC")) {
+    if (!setPrecision(args)) return;
+    Serial.print("Precision: ");
+    Serial.println(printPrecision);
+  } else if (command.equalsIgnoreCase("DIM")) {
+    if (executeDim(args)) {
+      Serial.print("DIM ");
+      Serial.println(args);
+    }
+  } else {
+    const int eq = safeLine.indexOf('=');
+    if (eq > 0 && isAlpha(safeLine.charAt(0)) &&
+        String("<>!").indexOf(safeLine.charAt(eq - 1)) < 0) {
+      executeAssignment(safeLine, true);
+      return;
+    }
+    double result = evalExprFast(safeLine, isRadiansMode);
+    if (runtimeFailed) return;
+    Serial.println(result, printPrecision);
+  }
+}
+
+// MODIFIED: processInput now echoes program lines when pasted
+void processInput(String input) {
+  runtimeFailed = false;
+  if (input.length() > MAX_INPUT_LENGTH) {
+    Serial.println("Input line too long");
+    return;
+  }
+  if (input.equalsIgnoreCase("BREAK")) {
+    if (programState == RUNNING || programState == AWAIT_INPUT) breakProgram();
+    return;
+  }
+  if (programState == AWAIT_INPUT) {
+    if (awaitingInputVarName.endsWith("$")) {
+      // The complete reply is data, including whitespace and an empty line.
+      setStringValue(awaitingInputVarName, input);
+    } else {
+      input.trim();
+      if (!input.length()) return;
+      double value = evalExprFast(input, isRadiansMode);
+      setVariableValue(awaitingInputVarName, value);
+    }
+    awaitingInputVarName = "";
+    const Continuation position = pendingInput;
+    pendingInput = {};
+    if (runtimeFailed) return;
+    programState = RUNNING;
+    resumeAt(position);
+    return;
+  }
+  if (!input.length()) return;
+
+  // Only unquoted backslashes separate pasted commands. A physical
+  // line ending always starts a fresh line, even after a malformed quote.
+  bool quoted = false;
+  int start = 0;
+  for (int i = 0; i <= (int)input.length(); ++i) {
+    const char c = input.charAt(i);
+    if (c == '"') quoted = !quoted;
+    if (i < (int)input.length() && c != '\r' && c != '\n' &&
+        (c != '\\' || quoted)) continue;
+    String segment = input.substring(start, i);
+    if (segment.length() != (size_t)(i - start)) {
+      runtimeError("Out of memory");
+      return;
+    }
+    start = i + 1;
+    quoted = false;
+    segment.trim();
+    if (!segment.length()) continue;
+    // Refuse a live reset without poisoning the running expression evaluator.
+    if (programState == RUNNING && segment.substring(0, 3).equalsIgnoreCase("NEW") &&
+        (segment.length() == 3 || segment.charAt(3) == ' ' || segment.charAt(3) == '\'')) {
+      Serial.println("Use BREAK before NEW");
+      return;
+    }
+    if (isProgramLineStart(segment)) storeLine(segment, true);
+    else executeImmediate(segment);
+    if (runtimeFailed) return;
+  }
+}
+
+void pollSerial() {
+  if (Serial.available() > 0) {
+    char c = Serial.read();
+    // RUN may reach INPUT between CR and LF. Consume the pair only once.
+    static bool previousCR = false;
+    bool pairedLF = previousCR && c == '\n';
+    previousCR = c == '\r';
+    if (pairedLF) return;
+
+    if (discardReason) {
+      // Do not execute a prefix or suffix of an oversized command.
+      if (c == '\r' || c == '\n') {
+        Serial.println();
+        Serial.println(discardReason);
+        discardReason = nullptr;
+        if (programState == IDLE) Serial.println("Ready.");
+      }
+      return;
+    }
+    if (c == '\r' || c == '\n') {
+      Serial.println();
+
+      processInput(inputBuffer);
+      inputBuffer = "";
+
+      if (programState == IDLE) {
+        Serial.println("Ready.");
+      }
+    }
+    else if (c == '\b' || c == 127) {
+      if (inputBuffer.length() > 0) {
+        inputBuffer.remove(inputBuffer.length() - 1);
+        Serial.print("\b \b");
+      }
+    }
+    else if (isPrintable(c)) {
+      if (inputBuffer.length() >= MAX_INPUT_LENGTH) {
+        inputBuffer = "";
+        discardReason = "Input line too long";
+        return;
+      }
+      if (!inputBuffer.reserve(inputBuffer.length() + 1)) {
+        releaseText(inputBuffer);
+        discardReason = "Out of memory";
+        return;
+      }
+      inputBuffer += c;
+      Serial.print(c);
+    }
+  }
+}

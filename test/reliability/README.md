@@ -6,6 +6,8 @@ Run from the repository root in an x64 Visual Studio developer prompt with Pytho
 
     python -B test/reliability/compare.py
 
+Add --working-tree to compare 60fe795 against the local sources instead.
+
 The runner extracts source files from revisions 557da1a and 60fe795 into temporary directories under .pio and compiles each with its own Arduino host shim. It does not switch the working tree. The input generator uses seed 7892. Both executables receive the same BASIC listings and edits.
 
 - [x] 10,000 distinct randomized expressions using six templates. Python checks printed results within 0.000001. Each program also stores values in an array and conditionally accumulates the first two.

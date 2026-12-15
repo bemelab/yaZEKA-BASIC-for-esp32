@@ -53,6 +53,9 @@ struct CompiledExpr {
   PostfixToken tokens[MAX_POSTFIX_TOKENS];
   uint8_t count;
   bool compiled;
+  bool constant;
+  bool resultReady;
+  bool resultRadians;
 };
 
 // Cache of compiled expressions
@@ -60,6 +63,8 @@ struct CompiledExpr {
 CompiledExpr compiledExprs[MAX_COMPILED_EXPR];
 static int8_t compiledOwner[MAX_COMPILED_EXPR];
 static int nextExpr = 0;
+static int lastHit = -1;
+static int previousHit = -1;
 static_assert(MAX_EXPR_CACHE <= 128, "Compiled owner must fit in int8_t");
 
 
@@ -199,6 +204,8 @@ static void decodeToken(const String& t, PostfixToken& tok, double& number, bool
 
 static void compilePostfix(const String& postfix, CompiledExpr& ce) {
   ce.compiled = false;
+  ce.constant = true;
+  ce.resultReady = false;
   ce.count = 0;
   int start = 0, literalCount = 0;
   while (start < (int)postfix.length()) {
@@ -213,6 +220,14 @@ static void compilePostfix(const String& postfix, CompiledExpr& ce) {
     if ((token.type == PT_VAR || token.type == PT_GET1 || token.type == PT_GET2 ||
          token.type == PT_GET3) && token.varIndex < 0) return;
     if (runtimeFailed) return;
+    switch (token.type) {
+      case PT_VAR: case PT_GET1: case PT_GET2: case PT_GET3:
+      case PT_RND: case PT_MILLIS:
+      case PT_LEN: case PT_ASC: case PT_VAL: case PT_INSTR:
+        ce.constant = false;
+        break;
+      default: break;
+    }
     if (token.type == PT_NUMBER) {
       if (literalCount == MAX_POSTFIX_TOKENS / 2) return;
       ce.literals[literalCount++] = number;
@@ -220,6 +235,8 @@ static void compilePostfix(const String& postfix, CompiledExpr& ce) {
     ++ce.count;
     start = end + 1;
   }
+  // Only reuse spare literal storage. Full expressions keep all their operands.
+  if (literalCount == MAX_POSTFIX_TOKENS / 2) ce.constant = false;
   ce.compiled = true;
 }
 
@@ -227,7 +244,13 @@ static void compilePostfix(const String& postfix, CompiledExpr& ce) {
 static double evalStack[STACK_SIZE];
 static int evalStackPtr = 0;
 
-static void epush(double value) {
+// Keep the numeric VM and its stack helpers in instruction RAM.
+#ifdef ARDUINO_ARCH_ESP32
+#define VM_HOT IRAM_ATTR
+#else
+#define VM_HOT
+#endif
+static void VM_HOT epush(double value) {
   if (runtimeFailed) return;
   if (!std::isfinite(value)) {
     runtimeError("Math domain or range error");
@@ -238,7 +261,7 @@ static void epush(double value) {
   }
 }
 
-static double epop() {
+static double VM_HOT epop() {
   if (evalStackPtr > 0) return evalStack[--evalStackPtr];
   runtimeError("Missing operand");
   return 0;
@@ -267,8 +290,15 @@ static double guardedTrig(uint8_t op, double value, bool radians) {
   return phase == period / 2 ? 0.0 : 1.0 / tan(angle);
 }
 
+#ifndef ARDUINO
+int evaluatorRuns = 0;
+#endif
+
 // Stream uncached and long expressions without allocating an unbounded token array.
-static double evaluate(const CompiledExpr* compiled, const String* postfix, bool isRad) {
+static double VM_HOT evaluate(const CompiledExpr* compiled, const String* postfix, bool isRad) {
+#ifndef ARDUINO
+  ++evaluatorRuns;
+#endif
   evalStackPtr = 0;
   double v1, v2, res;
   int cursor = 0, literal = 0;
@@ -412,6 +442,8 @@ static double evaluate(const CompiledExpr* compiled, const String* postfix, bool
   return epop();
 }
 
+#undef VM_HOT
+
 double Calculator::evaluatePostfix(const String& postfix, bool isRad) {
   return evaluate(nullptr, &postfix, isRad);
 }
@@ -446,10 +478,11 @@ static void unlinkExpression(int idx) {
 
 // Cache the full postfix text even if the compiled instruction buffer is too small.
 static double evaluateNumeric(const String& expr, bool isRad) {
-  // Keep the most recent insertion cheap for single-expression loops.
-  int idx = nextExpr ? nextExpr - 1 : MAX_EXPR_CACHE - 1;
+  // The same loop may run again without inserting its expressions.
+  int idx = lastHit;
   unsigned bucket = 0;
-  if (!exprCacheCount || !matches(idx, expr)) {
+  if (idx >= 0 && !matches(idx, expr)) idx = previousHit;
+  if (idx < 0 || (idx != lastHit && !matches(idx, expr))) {
     bucket = bucketOf(expr);
     int link = heads[bucket];
     while (link && !matches(link - 1, expr)) link = links[link - 1];
@@ -483,11 +516,25 @@ static double evaluateNumeric(const String& expr, bool isRad) {
     if (exprCacheCount < MAX_EXPR_CACHE) ++exprCacheCount;
     nextExpr = (idx + 1) % MAX_EXPR_CACHE;
   }
+  if (idx != lastHit) {
+    previousHit = lastHit;
+    lastHit = idx;
+  }
   // Older entries sharing this slot still have their complete postfix text.
   const int slot = idx % MAX_COMPILED_EXPR;
-  if (compiledOwner[slot] == idx && compiledExprs[slot].compiled)
-    return evaluate(&compiledExprs[slot], nullptr, isRad);
-  return calculator.evaluatePostfix(exprCache[idx].postfix, isRad);
+  CompiledExpr& ce = compiledExprs[slot];
+  if (compiledOwner[slot] != idx || !ce.compiled)
+    return calculator.evaluatePostfix(exprCache[idx].postfix, isRad);
+  if (!ce.constant) return evaluate(&ce, nullptr, isRad);
+  double& result = ce.literals[MAX_POSTFIX_TOKENS / 2 - 1];
+  if (ce.resultReady && ce.resultRadians == isRad) return result;
+  const double value = evaluate(&ce, nullptr, isRad);
+  if (!runtimeFailed) {
+    result = value;
+    ce.resultRadians = isRad;
+    ce.resultReady = true;
+  }
+  return value;
 }
 
 // Fast expression evaluation (uses compiled if available)
@@ -503,6 +550,7 @@ void clearExprCache() {
     releaseText(exprCache[i].postfix);
   }
   for (auto& head : heads) head = 0;
+  previousHit = lastHit = -1;
   nextExpr = 0;
   exprCacheCount = 0;
 }

@@ -82,6 +82,10 @@ Performance improvement from clean a81e1bb. The second GOSUB 60 and RETURN still
 
 Performance improvement from clean 0df4249. Reading 100 cached literals in insertion order failed the cacheProbes < 5 * MAX_EXPR_CACHE assertion in test/host/math_checks.cpp. Bucket chains verify full keys, unlink FIFO victims and reset on NEW. The new assertion, repeated wraparound, host suite and ESP32 build passed. COM15 lookup workload improved from 1373 ms to 768 ms. See [measurements](test/stress/OPTIMIZATIONS.md).
 
+## 84 · Reuse successful numeric constants
+
+Performance improvement from clean 36690a5. Five evaluations of SQRT(144)+2^5+ABS(-3)+COS(0) failed evaluatorRuns == 1 in test/host/math_checks.cpp. Cache successful pure compiled results in spare literal space for the active angle mode. Variables, arrays, string calls, MILLIS, RND and errors remain live. Added two recent lookup positions and placed the evaluation loop and stack helpers in ESP32 instruction RAM after measuring slower array reads. The focused checks, host suite, 13032 differential cases and ESP32 build passed. COM15 constant workload improved from 1759 ms to 620 ms. See [measurements](test/stress/OPTIMIZATIONS.md).
+
 ## New entry template
 
 - ID and classification

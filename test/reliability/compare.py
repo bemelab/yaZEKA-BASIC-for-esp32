@@ -1,5 +1,6 @@
 """Run from the project root in a Visual Studio developer prompt."""
 from pathlib import Path
+import argparse
 import random
 import subprocess as sp
 import tempfile
@@ -9,13 +10,20 @@ rng = random.Random(7892)
 
 
 def build(revision, directory):
-    files = sp.check_output(["git", "ls-tree", "-r", "--name-only", revision,
-                             "src", "include", "test/host/Arduino.h"], text=True)
+    paths = ["src", "include", "test/host/Arduino.h"]
+    if revision == "working":
+        files = sp.check_output(["git", "ls-files", "--cached", "--others",
+                                 "--exclude-standard", "--", *paths], text=True)
+    else:
+        files = sp.check_output(["git", "ls-tree", "-r", "--name-only", revision,
+                                 *paths], text=True)
     for name in files.splitlines():
         if name.endswith((".cpp", ".h")):
             dest = directory/name
             dest.parent.mkdir(exist_ok=True, parents=True)
-            dest.write_bytes(sp.check_output(["git", "show", revision+":"+name]))
+            data = ((root/name).read_bytes() if revision == "working" else
+                    sp.check_output(["git", "show", revision+":"+name]))
+            dest.write_bytes(data)
     sp.run(["cl", "/nologo", "/O2", "/EHsc", "/std:c++17", "/Itest/host",
             "/Iinclude", "/Fedriver.exe", str(root/"test/reliability/driver.cpp"),
             *map(str, sorted((directory/"src").glob("*.cpp")))], cwd=directory, check=True)
@@ -68,12 +76,16 @@ def cases():
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--working-tree", action="store_true",
+                        help="Compare 60fe795 with the current source files")
+    revisions = ("60fe795", "working") if parser.parse_args().working_tree else ("557da1a","60fe795")
     tests = list(cases())
     payload = "".join(line+"\n" for lines,_ in tests for line in lines).encode()
     (root/".pio").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=root/".pio") as tmp:
         results = []
-        for rev in ("557da1a","60fe795"):
+        for rev in revisions:
             exe = build(rev,Path(tmp)/rev)
             result = sp.run([exe], input=payload,stdout=sp.PIPE,check=True,timeout=180)
             results.append(result.stdout.decode().splitlines())

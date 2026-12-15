@@ -52,6 +52,27 @@ static void poleChecks() {
 }
 
 void mathChecks() {
+  extern int evaluatorRuns;
+  newProgram();
+  evaluatorRuns = 0;
+  for (int i = 0; i < 5; ++i)
+    assert(evalExprFast("SQRT(144)+2^5+ABS(-3)+COS(0)", true) == 48);
+  assert(evaluatorRuns == 1);
+  assert(fabs(evalExprFast("SIN(90)", false)-1) < 1e-12);
+  assert(fabs(evalExprFast("SIN(90)", true)-sin(90.0)) < 1e-12);
+  assert(fabs(evalExprFast("SIN(90)", false)-1) < 1e-12);
+  for (auto expr : {"MILLIS", "RND(1)"}) {
+    evaluatorRuns = 0;
+    evalExprFast(expr, true);
+    evalExprFast(expr, true);
+    assert(!runtimeFailed && evaluatorRuns == 2);
+  }
+  for (int i = 0; i < 2; ++i) {
+    runtimeFailed = false;
+    evalExprFast("1/0", true);
+    assert(runtimeFailed);
+  }
+
   extern int cacheProbes;
   newProgram();
   for (int i = 0; i < MAX_EXPR_CACHE; ++i)

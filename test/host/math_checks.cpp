@@ -52,6 +52,14 @@ static void poleChecks() {
 }
 
 void mathChecks() {
+  extern int cacheProbes;
+  newProgram();
+  for (int i = 0; i < MAX_EXPR_CACHE; ++i)
+    evalExprFast(std::to_string(1000+i), true);
+  cacheProbes = 0;
+  for (int i = 0; i < MAX_EXPR_CACHE; ++i)
+    assert(evalExprFast(std::to_string(1000+i), true) == 1000+i);
+  assert(cacheProbes < 5 * MAX_EXPR_CACHE);
   newProgram();
   for (int i = 0; i < MAX_EXPR_CACHE * 3; ++i) {
     String expr = std::to_string(10000 + i);

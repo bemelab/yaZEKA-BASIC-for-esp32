@@ -31,3 +31,18 @@ Static RAM 58616 bytes. Flash 350809 bytes.
     cache 82.0
     lookup 1373.0
     constant 1758.0
+
+### Issue 83
+
+Static RAM 58840 bytes. Flash 351069 bytes.
+
+    empty 1039.0
+    add 2385.0
+    assign 2153.0
+    array 413.0
+    call 415.0
+    branch 311.0
+    trig 542.0
+    cache 82.0
+    lookup 768.0
+    constant 1759.0

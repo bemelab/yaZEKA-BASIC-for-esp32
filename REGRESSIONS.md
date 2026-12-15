@@ -78,6 +78,10 @@ Performance improvement from clean 5570969. The second NEXT I in the three-itera
 
 Performance improvement from clean a81e1bb. The second GOSUB 60 and RETURN still split text. The pc, stack and zero-substring assertion in test/host/control_checks.cpp failed before caching whole-line destinations. Both paths share the original stack checks and continuation handling. The focused test including target deletion, full host suite and esp32dev build passed. COM15 measured 2204 to 415 ms for 10000 calls. See [measurements](test/stress/OPTIMIZATIONS.md).
 
+## 83 · Hashed expression lookup
+
+Performance improvement from clean 0df4249. Reading 100 cached literals in insertion order failed the cacheProbes < 5 * MAX_EXPR_CACHE assertion in test/host/math_checks.cpp. Bucket chains verify full keys, unlink FIFO victims and reset on NEW. The new assertion, repeated wraparound, host suite and ESP32 build passed. COM15 lookup workload improved from 1373 ms to 768 ms. See [measurements](test/stress/OPTIMIZATIONS.md).
+
 ## New entry template
 
 - ID and classification

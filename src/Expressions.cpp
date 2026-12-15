@@ -416,25 +416,53 @@ double Calculator::evaluatePostfix(const String& postfix, bool isRad) {
   return evaluate(nullptr, &postfix, isRad);
 }
 
+#ifndef ARDUINO
+int cacheProbes = 0;
+#endif
+
+static bool matches(int idx, const String& expr) {
+#ifndef ARDUINO
+  ++cacheProbes;
+#endif
+  return exprCache[idx].infix == expr;
+}
+
+// One-based links leave zero available as the empty bucket sentinel.
+static uint8_t heads[128];
+static uint8_t links[MAX_EXPR_CACHE];
+
+static unsigned bucketOf(const String& expr) {
+  uint32_t hash = 2166136261u;
+  for (size_t i = 0; i < expr.length(); ++i)
+    hash = (hash ^ static_cast<uint8_t>(expr.charAt(i))) * 16777619u;
+  return hash & 127;
+}
+
+static void unlinkExpression(int idx) {
+  uint8_t* link = &heads[bucketOf(exprCache[idx].infix)];
+  while (*link && *link != idx + 1) link = &links[*link - 1];
+  if (*link) *link = links[idx];
+}
+
 // Cache the full postfix text even if the compiled instruction buffer is too small.
 static double evaluateNumeric(const String& expr, bool isRad) {
-  // Search newest first so a short loop stays cheap after a large prefill.
-  int idx = nextExpr;
-  bool found = false;
-  for (int n = 0; n < exprCacheCount; ++n) {
-    if (--idx < 0) idx = MAX_EXPR_CACHE - 1;
-    if (exprCache[idx].infix == expr) {
-      found = true;
-      break;
-    }
+  // Keep the most recent insertion cheap for single-expression loops.
+  int idx = nextExpr ? nextExpr - 1 : MAX_EXPR_CACHE - 1;
+  unsigned bucket = 0;
+  if (!exprCacheCount || !matches(idx, expr)) {
+    bucket = bucketOf(expr);
+    int link = heads[bucket];
+    while (link && !matches(link - 1, expr)) link = links[link - 1];
+    idx = link - 1;
   }
-  if (!found) {
+  if (idx < 0) {
     idx = nextExpr;
     bool dynamic = false;
     String postfix = calculator.toPostfix(expr, &dynamic);
     if (runtimeFailed) return NAN;
     if (dynamic) return calculator.evaluatePostfix(postfix, isRad);
     // Invalidate the key before replacing its text, including on allocation failure.
+    if (exprCacheCount == MAX_EXPR_CACHE) unlinkExpression(idx);
     releaseText(exprCache[idx].infix);
     exprCache[idx].postfix = postfix;
     exprCache[idx].infix = expr;
@@ -450,6 +478,8 @@ static double evaluateNumeric(const String& expr, bool isRad) {
       clearExprCache();
       return NAN;
     }
+    links[idx] = heads[bucket];
+    heads[bucket] = idx + 1;
     if (exprCacheCount < MAX_EXPR_CACHE) ++exprCacheCount;
     nextExpr = (idx + 1) % MAX_EXPR_CACHE;
   }
@@ -472,6 +502,7 @@ void clearExprCache() {
     releaseText(exprCache[i].infix);
     releaseText(exprCache[i].postfix);
   }
+  for (auto& head : heads) head = 0;
   nextExpr = 0;
   exprCacheCount = 0;
 }

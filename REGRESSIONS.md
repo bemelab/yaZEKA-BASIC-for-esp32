@@ -66,6 +66,10 @@ Hardware results for the [benchmark](test/stress/README.md) show a drop from 4,9
 
 Performance improvement from clean 557da1a. With A=0 and FOR I=1 TO 3, the second A=A+1 and NEXT I still split the same text. The host assertion String::substringCalls == 0 failed in control_checks.cpp before the change. A 16-entry cache now retains validated assignment operands, target indices and NEXT names for whole lines. RUN and NEW discard all entries. Misses follow the existing parser. The assertion, edit and rerun check, full host suite and esp32dev build passed. See [hardware timings](test/stress/SPEED.md).
 
+## 85 · Prepared array writes and conditional assignments
+
+Performance improvement from clean 3734bfc. The second B(K)=K and IF K<3 THEN A=A+B(K) still split text. The new String::substringCalls == 0 check in control_checks.cpp failed before the change. Prepared one-dimensional writes and simple conditional assignments evaluate their subscript or condition on every visit. The focused assertion, ELSE, negative index, full host suite and esp32dev build passed. See [hardware results](test/stress/SPEED.md).
+
 ## New entry template
 
 - ID and classification

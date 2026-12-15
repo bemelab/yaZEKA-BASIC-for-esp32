@@ -11,5 +11,6 @@ void executeRandomize(const String& args);
 void clearPreparedLines();
 bool executePreparedLine();
 void executeNextCounter(const String& name);
-void rememberAssignment(const String& line, const String& name, const String& rhs);
+void rememberAssignment(const String& line, const String& name, const String& rhs,
+                        const String* subscript = nullptr);
 void rememberNext(const String& line, const String& name);

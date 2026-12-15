@@ -34,6 +34,23 @@ void controlChecks() {
   startProgram();
   for (int i = 0; i < 12 && programState == RUNNING; ++i) loop();
   assert(programState == IDLE && getVariableValue("A") == 6);
+  newProgram();
+  for (auto line : {"10 DIM B(3)", "20 A=0", "30 FOR K=1 TO 3",
+                    "40 B(K)=K", "50 IF K<3 THEN A=A+B(K)", "60 NEXT"})
+    storeLine(line);
+  startProgram();
+  for (int i = 0; i < 6; ++i) loop();
+  String::substringCalls = 0;
+  for (int i = 0; i < 6; ++i) loop();
+  assert(!runtimeFailed && getVariableValue("A") == 3);
+  assert(String::substringCalls == 0);
+  assert(runCase({"10 FOR I=1 TO 3", "20 IF I=1 THEN X=3 ELSE X=4",
+                  "30 NEXT I", "40 PRINT X"}) == "4.000000\n");
+  assert(runCase({"10 FOR I=1 TO 2", "20 B(2-I)=I", "30 NEXT",
+                  "40 PRINT B(0)"}) == "2.000000\n");
+  runCase({"10 FOR I=1 TO 2", "20 B(1-I)=I", "30 NEXT"});
+  assert(runtimeFailed && programState == IDLE);
+
   for (auto next : {"30 NEXT I", "30 NEXT I:REM"}) {
     auto up = runCase({"10 FOR I=0 TO 0.3 STEP 0.1", "20 PRINT I", next});
     assert(up == "0.000000\n0.100000\n0.200000\n0.300000\n");

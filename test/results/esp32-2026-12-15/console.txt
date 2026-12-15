@@ -1,0 +1,42 @@
+--- yaZEKA BASIC v1.19 ---
+Type HELP for commands
+-------------------------------------
+Ready.
+> HELP
+HELP
+=== yaZEKA BASIC HELP ===
+Commands: RUN, LIST, NEW, BREAK, HELP, HEAP
+Statements: LET, PRINT, INPUT, GOTO, GOSUB, RETURN
+Control: IF/THEN/ELSE, FOR/TO/STEP/NEXT, WHILE/WEND
+Arrays: DIM A(n), DIM B(x,y), DIM C(x,y,z) (inclusive bounds)
+Math: SIN COS TAN ASIN ACOS ATAN SQRT LOG EXP ABS
+INT SGN RND MIN MAX POW FACT MILLIS
+String: LEFT$ RIGHT$ MID$ LEN ASC CHR$ STR$ VAL
+UPPER$ LOWER$ INSTR STRING$ SPACE$ HEX$ BIN$
+Operators: + - * / ^ % AND OR XOR NOT < > <= >= = <>
+Modes: RAD, DEG, PREC n
+Use : to separate statements on one line
+Use \ or newline to paste multiple lines
+Ready.
+
+FOR 32 -> 4.000000
+FOR 33 -> FOR stack overflow at line 330
+FOR 34 -> FOR stack overflow at line 330
+WHILE 32 -> 2.000000
+WHILE 33 -> WHILE stack overflow at line 340
+WHILE 34 -> WHILE stack overflow at line 340
+GOSUB 32 -> 32.000000
+GOSUB 33 -> GOSUB stack overflow at line 1030
+GOSUB 34 -> GOSUB stack overflow at line 1030
+
+V99=99
+V99 = 99.000000
+Ready.
+> EXTRA=1
+EXTRA=1
+Variable limit exceeded
+Ready.
+> PRINT V99
+PRINT V99
+99.000000
+Ready.

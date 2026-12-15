@@ -27,7 +27,7 @@
 
 From the repository root on Windows run `test\verify.cmd`. It locates MSVC, runs the full desktop suite and builds the esp32dev target using PlatformIO. The command reports the starting revision and working tree status. A nonzero result stops the sequence. It performs no upload and does not run board tests.
 
-At the checkpoint the host suite passed, including 21 stack cases, 2,000 malformed expressions, 1,000 mixed-loop reset cycles, 101 cache occupancies and 2,646 fractional loop cases. The build used 57,600 bytes of static RAM and 349,557 bytes of flash. Board items 15, 18, 27 and 52 remain pending.
+At the checkpoint the host suite passed, including 21 stack cases, 2,000 malformed expressions, 1,000 mixed-loop reset cycles, 101 cache occupancies and 2,646 fractional loop cases. The build used 57,600 bytes of static RAM and 349,557 bytes of flash. Board items 15, 18, 27 and 52 subsequently passed on revision `79ab79c`. See the [physical test report](test/results/esp32-2026-12-15/README.md).
 
 ## 72 · Stop verification on test failure
 

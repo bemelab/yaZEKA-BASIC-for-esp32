@@ -1,0 +1,57 @@
+Loading rad_angles
+Checks 86 failures 0
+Loading rad_degrees
+Checks 167 failures 0
+Loading deg_angles
+Checks 253 failures 0
+Loading deg_degrees
+Checks 334 failures 0
+Loading rad_scientific
+Checks 444 failures 0
+Loading rad_rounding
+Checks 543 failures 0
+Loading rad_arithmetic
+Checks 577 failures 0
+Loading rad_combinations
+Checks 620 failures 0
+Loading domains
+Checks 664 failures 0
+Loading dynamic
+Checks 672 failures 0
+Pole diagnostic stopped at line 30 and preserved X.
+Large output 6227020800.000000
+Large output 4294967039.000000
+Large output 4294967040.000000
+Large output 4294967041.000000
+Large output -4294967041.000000
+Large output 1.000000e+100
+Large output -1.000000e+100
+Large output 7.257416e+306
+Large output 6227020800
+Large output 4294967041.000000000000000
+Large output DONE
+61 registered functions, 672 checks, 0 failures
+sieve
+PASS 168.000000 76127.000000
+gcd
+PASS 21.000000
+factorial
+PASS 3628800.000000
+sort
+PASS -8.000000 -2.000000 0.000000 1.000000 3.000000 7.000000 7.000000 9.000000
+matrix
+PASS 58.000000 64.000000 139.000000 154.000000
+cube
+PASS 20700.000000 345.000000
+reverse
+PASS NEHT;MER:23PSE 7.000000
+input_total
+PASS BLUE PEN 62.500000
+temperature
+PASS 24.000000 18.000000
+angles
+PASS 0.500000 90.000000 5.000000 -1.000000 180.000000
+series
+PASS 3.141393
+recovery
+PASS Division by zero at line 30

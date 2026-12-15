@@ -1,5 +1,11 @@
 # ESP32 math verification · 15 December 2026
 
+**672 of 672 checks passed on COM15 after fixes #75 and #76.** The physical board ran revision `c741524` at 9600 baud. All 12 former failures now report the expected domain error. The 660 other checks remained green. Both additional diagnostic programs and the 12 application examples passed. The host suite and esp32dev build also passed.
+
+[Updated results](after_75_76.csv) · [Board diagnostics and application output](after_75_76.txt) · [Large output program](large_output.bas)
+
+## Baseline before the fixes
+
 **660 of 672 checks passed per run.** The board used yaZEKA BASIC v1.19 on COM15 at 9600 baud. The installed interpreter came from commit `79ab79c`. Test development started at `c7040b6`. No firmware replacement was needed.
 
 [First run](run1.csv) · [Second run](run2.csv) · [Diagnostic transcript](pole_probe.txt)
@@ -8,7 +14,7 @@
 
 The generator compares its cases with the names in Calculator.cpp. All 61 registered functions are exercised, including the four numeric string functions, NOT, RND and MILLIS. Constants, arithmetic, comparisons and logical operators have additional cases. The total counts individual checks, not distinct functions.
 
-| BASIC listings | Checks per run | Passed |
+| BASIC listings | Checks per run | Passed before fixes |
 |---|---:|---:|
 | [RAD](rad_angles.bas) and [DEG](deg_angles.bas) trigonometry, inverse functions and quadrants | 172 | 172 |
 | Explicit degree functions under [RAD](rad_degrees.bas) and [DEG](deg_degrees.bas) | 162 | 162 |
@@ -19,9 +25,9 @@ The generator compares its cases with the names in Calculator.cpp. All 61 regist
 | [Invalid inputs, overflow and exact poles](domains.bas) | 44 | 32 |
 | [Random samples and elapsed time](dynamic.bas) | 8 | 8 |
 
-## Findings
+## Resolved findings and original evidence
 
-- [ ] 🔴 **75 · Undefined trigonometric values propagate into calculations.** The same 12 cases failed in both runs. For each row, a mathematical pole should stop execution with a domain error at its BASIC line. Every case printed `ovf` instead. Each was followed by a successful recovery check.
+- [x] 🟢 **75 · Reject exact trigonometric poles.** The new diagnostic stopped at line 30 and kept X = 42. The following observations describe the baseline. The same 12 cases failed in both runs. For each row, a mathematical pole should stop execution with a domain error at its BASIC line. Every case printed `ovf` instead. Each was followed by a successful recovery check.
 
 | Radian expression | DEG expression | Explicit degrees | Lines |
 |---|---|---|---|
@@ -30,9 +36,9 @@ The generator compares its cases with the names in Calculator.cpp. All 61 regist
 | CSC(PI) | CSC(180) | CSCD(180) | 390–410 |
 | COT(PI) | COT(180) | COTD(180) | 420–440 |
 
-The separate [diagnostic](pole_probe.bas) stored TAN(90) in X and printed X divided by 10^16 as 1.633123935. Execution reached CONTINUED. The interpreter used a large finite approximation. The current evaluation path uses a floating-point tangent or tests a computed denominator for exact zero. Any correction should preserve valid near-pole values, including the passing 89.9° and 90.1° cases.
+The separate [diagnostic](pole_probe.bas) stored TAN(90) in X and printed X divided by 10^16 as 1.633123935. Execution reached CONTINUED. The interpreter used a large finite approximation. The old evaluation path used a floating-point tangent or tests a computed denominator for exact zero. The new guard preserves the passing 89.9° and 90.1° cases.
 
-- [ ] 🔴 **76 · Large finite values can print as ovf.** The same diagnostic printed ovf for FACT(13), but FACT(13)/100 printed 62270208.000000000. The implied factorial is 6,227,020,800. The installed Arduino ESP32 Print implementation emits ovf for magnitudes above 4,294,967,040. Consider scientific notation for large finite output. This display case is separate from the 672 automated checks.
+- [x] 🟢 **76 · Display large finite values.** FACT(13) now prints 6227020800.000000 and FACT(170) prints 7.257416e+306 at PREC 6. Original evidence follows. The same diagnostic printed ovf for FACT(13), but FACT(13)/100 printed 62270208.000000000. The implied factorial is 6,227,020,800. The installed Arduino ESP32 Print implementation emits ovf for magnitudes above 4,294,967,040. The new renderer uses scientific notation above magnitude 2^53. This display case is separate from the 672 automated checks.
 
 ## Method and limits
 
@@ -40,7 +46,7 @@ Python provides the numeric references. The serial runner uses nine decimal plac
 
 ## Repeat on an idle board
 
-Save any program and variables first. The runner checks for an empty listing before NEW. It clears variables, runs the ten automated programs, then restores RAD and PREC 6 on normal completion. It exits with status 1 if any check failed. Use a fresh CSV filename for each run. The diagnostic is a separate manual listing. In domains.bas, set T to 1 through 44 before RUN to select a case.
+Save any program and variables first. The runner checks for an empty listing before NEW. It clears variables, runs the ten generated programs and two additional diagnostics, then restores RAD and PREC 6 on normal completion. It exits with status 1 if any check failed. Use a fresh CSV filename for each run. The extra diagnostics check preservation of X, both signs at the print boundary, precision settings, immediate expressions and assignment echo. In domains.bas, set T to 1 through 44 before RUN to select a case.
 
 ```powershell
 python -B test/math/run.py COM15 results.csv

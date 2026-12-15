@@ -245,6 +245,25 @@ static double degreeAngle(double degrees) {
   return fmod(degrees, 360.0) * (PI_CONST / 180.0);
 }
 
+// Test exact poles in the input units before conversion loses quadrant
+// information. An epsilon would also reject valid angles close to a pole.
+static double guardedTrig(uint8_t op, double value, bool radians) {
+  const bool degrees = !radians || op == PT_TAND || op == PT_SECD ||
+                       op == PT_CSCD || op == PT_COTD;
+  const double period = degrees ? 180.0 : PI_CONST;
+  const double phase = fmod(fabs(value), period);
+  const bool tanOp = op == PT_TAN || op == PT_TAND;
+  const bool secOp = op == PT_SEC || op == PT_SECD;
+  const bool cscOp = op == PT_CSC || op == PT_CSCD;
+  if (phase == ((tanOp || secOp) ? period / 2 : 0.0)) return NAN;
+
+  const double angle = degrees ? degreeAngle(value) : value;
+  if (tanOp) return tan(angle);
+  if (secOp) return 1.0 / cos(angle);
+  if (cscOp) return 1.0 / sin(angle);
+  return phase == period / 2 ? 0.0 : 1.0 / tan(angle);
+}
+
 // Stream uncached and long expressions without allocating an unbounded token array.
 static double evaluate(const CompiledExpr* compiled, const String* postfix, bool isRad) {
   evalStackPtr = 0;
@@ -300,7 +319,6 @@ static double evaluate(const CompiledExpr* compiled, const String* postfix, bool
       // Trig (mode dependent)
       case PT_SIN: v1 = epop(); epush(isRad ? sin(v1) : sin(degreeAngle(v1))); break;
       case PT_COS: v1 = epop(); epush(isRad ? cos(v1) : cos(degreeAngle(v1))); break;
-      case PT_TAN: v1 = epop(); epush(isRad ? tan(v1) : tan(degreeAngle(v1))); break;
       case PT_ASIN: v1 = epop(); epush(isRad ? asin(v1) : asin(v1) * 180.0 / PI_CONST); break;
       case PT_ACOS: v1 = epop(); epush(isRad ? acos(v1) : acos(v1) * 180.0 / PI_CONST); break;
       case PT_ATAN: case PT_ATN: v1 = epop(); epush(isRad ? atan(v1) : atan(v1) * 180.0 / PI_CONST); break;
@@ -308,18 +326,14 @@ static double evaluate(const CompiledExpr* compiled, const String* postfix, bool
       // Trig (always degrees)
       case PT_SIND: v1 = epop(); epush(sin(degreeAngle(v1))); break;
       case PT_COSD: v1 = epop(); epush(cos(degreeAngle(v1))); break;
-      case PT_TAND: v1 = epop(); epush(tan(degreeAngle(v1))); break;
       case PT_ASIND: v1 = epop(); epush(asin(v1) * 180.0 / PI_CONST); break;
       case PT_ACOSD: v1 = epop(); epush(acos(v1) * 180.0 / PI_CONST); break;
       case PT_ATAND: v1 = epop(); epush(atan(v1) * 180.0 / PI_CONST); break;
 
-      // Reciprocal trig
-      case PT_SEC: v1 = epop(); res = isRad ? cos(v1) : cos(degreeAngle(v1)); epush(res == 0 ? NAN : 1.0 / res); break;
-      case PT_CSC: v1 = epop(); res = isRad ? sin(v1) : sin(degreeAngle(v1)); epush(res == 0 ? NAN : 1.0 / res); break;
-      case PT_COT: v1 = epop(); res = isRad ? tan(v1) : tan(degreeAngle(v1)); epush(res == 0 ? NAN : 1.0 / res); break;
-      case PT_SECD: v1 = epop(); res = cos(degreeAngle(v1)); epush(res == 0 ? NAN : 1.0 / res); break;
-      case PT_CSCD: v1 = epop(); res = sin(degreeAngle(v1)); epush(res == 0 ? NAN : 1.0 / res); break;
-      case PT_COTD: v1 = epop(); res = tan(degreeAngle(v1)); epush(res == 0 ? NAN : 1.0 / res); break;
+      case PT_TAN: case PT_TAND: case PT_SEC: case PT_SECD:
+      case PT_CSC: case PT_CSCD: case PT_COT: case PT_COTD:
+        epush(guardedTrig(t.type, epop(), isRad));
+        break;
 
       // Inverse reciprocal
       case PT_ASEC: v1 = epop(); epush(v1 == 0 ? NAN : (isRad ? acos(1.0/v1) : acos(1.0/v1) * 180.0 / PI_CONST)); break;

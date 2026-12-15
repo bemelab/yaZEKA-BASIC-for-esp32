@@ -29,26 +29,26 @@ From the repository root on Windows run `test\verify.cmd`. It locates MSVC, runs
 
 At the checkpoint the host suite passed, including 21 stack cases, 2,000 malformed expressions, 1,000 mixed-loop reset cycles, 101 cache occupancies and 2,646 fractional loop cases. The build used 57,600 bytes of static RAM and 349,557 bytes of flash. Board items 15, 18, 27 and 52 subsequently passed on revision `79ab79c`. See the [physical test report](test/results/esp32-2026-12-15/README.md).
 
-## 72 · Stop verification on test failure
+## 72 Â· Stop verification on test failure
 
-- **Classification** · Defect in the new verification wrapper under development, based on `4c95853`. The interpreter was unchanged.
-- **Reproduction** · In a disposable project copy only, replace `fma(++frame.steps, step, frame.origin)` in Statements.cpp with `frame.origin + (++frame.steps * step)`. Run `test\verify.cmd`. The [endpoint checks](test/host/review3.cpp) must fail for both directions and the [decimal grid](test/host/review4.cpp) must detect a mismatch.
-- **Before** · Despite the failed assertion, the prototype announced success and started PlatformIO. The batch threshold check could miss a negative Windows process status.
-- **After** · Both scripts check for any nonzero result. The isolated experiment returned 1 and stopped before PlatformIO. The unchanged interpreter passed the complete host suite and esp32dev build with exit code 0.
+- **Classification** Â· Defect in the new verification wrapper under development, based on `4c95853`. The interpreter was unchanged.
+- **Reproduction** Â· In a disposable project copy only, replace `fma(++frame.steps, step, frame.origin)` in Statements.cpp with `frame.origin + (++frame.steps * step)`. Run `test\verify.cmd`. The [endpoint checks](test/host/review3.cpp) must fail for both directions and the [decimal grid](test/host/review4.cpp) must detect a mismatch.
+- **Before** Â· Despite the failed assertion, the prototype announced success and started PlatformIO. The batch threshold check could miss a negative Windows process status.
+- **After** Â· Both scripts check for any nonzero result. The isolated experiment returned 1 and stopped before PlatformIO. The unchanged interpreter passed the complete host suite and esp32dev build with exit code 0.
 
-## 73 · Physical application examples
+## 73 Â· Physical application examples
 
 Enhancement based on `3957042`. [Twelve BASIC programs](test/programs/README.md) passed twice on the physical board, with identical results. The suite includes interactive input, recursive calls, numeric arrays, strings and deliberate error recovery. The full desktop suite and esp32dev build also passed. No interpreter code changed.
 
-## 74 · Physical math coverage
+## 74 Â· Physical math coverage
 
 Enhancement based on `c7040b6`. [Ten automatic programs and one separate diagnostic](test/math/README.md) cover the 61 registered functions. Both physical runs passed 660 of 672 checks. The existing host suite and esp32dev build passed. The interpreter is unchanged.
 
-## 75 · Trigonometric poles remain finite
+## 75 Â· Trigonometric poles remain finite
 
-Pre-existing implementation in `2888f20`. Both board runs reported ovf instead of a domain error for the same 12 expressions in [domains.bas](test/math/domains.bas). [The diagnostic](test/math/pole_probe.bas) confirmed that subsequent calculations used the stored value. Open. Require a line-numbered error at exact poles while retaining valid near-pole results.
+Pre-existing implementation in `2888f20`. Both board runs reported ovf instead of a domain error for the same 12 expressions in [domains.bas](test/math/domains.bas). [The diagnostic](test/math/pole_probe.bas) confirmed that subsequent calculations used the stored value. Starting at 42772f8 the new [pole checks](test/host/math_checks.cpp) failed with "Undefined trigonometric pole accepted". The evaluator now checks the input modulo 180 degrees or PI before calling the math library. It raises the normal domain error and preserves assignment targets. Near-pole inputs, the full desktop suite and esp32dev build passed. Physical confirmation follows the combined upload.
 
-## 76 · Display range of finite numbers
+## 76 Â· Display range of finite numbers
 
 Origin unconfirmed. On the installed board, [FACT(13)](test/math/pole_probe.txt) prints ovf although dividing the result by 100 yields the correct scaled value. Open. Test the display threshold on both sides and preserve valid numeric values.
 

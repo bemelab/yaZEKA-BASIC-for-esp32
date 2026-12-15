@@ -25,11 +25,38 @@ static void checkComparison(const String& left, const String& right, int order) 
   check(left + ">=" + right, order >= 0);
 }
 
+static void poleChecks() {
+  for (bool rad : {true, false}) {
+    for (auto expr : {"TAND(90)", "SECD(-270)", "CSCD(180)", "COTD(-360)",
+                      rad ? "TAN(PI/2)" : "TAN(90)", rad ? "SEC(-PI/2)" : "SEC(-90)",
+                      rad ? "CSC(PI)" : "CSC(180)", rad ? "COT(-PI)" : "COT(-180)"}) {
+      runtimeFailed = false;
+      evalExprFast(expr, rad);
+      assert(runtimeFailed && "Undefined trigonometric pole accepted");
+      runtimeFailed = false;
+      evalUncached(expr, rad);
+      assert(runtimeFailed);
+    }
+    runtimeFailed = false;
+    for (auto expr : {"TAND(89.9)", "TAND(90.1)", "SECD(89.999999999)",
+                      "CSCD(180.000000001)", "COTD(90)", "TAND(0)",
+                      rad ? "TAN(PI/2+0.000000000001)" : "TAN(90.000000001)"}) {
+      assert(std::isfinite(evalExprFast(expr, rad)) && !runtimeFailed);
+    }
+  }
+  setVariableValue("X", 42);
+  processInput("X=TAND(90)");
+  assert(runtimeFailed && getVariableValue("X") == 42);
+  processInput("X=7");
+  assert(!runtimeFailed && getVariableValue("X") == 7);
+}
+
 void mathChecks() {
   for (int fill : {0, 50, MAX_EXPR_CACHE}) {
     newProgram();
     for (int i = 0; i < fill; ++i) evalExprFast(std::to_string(1000 + i), true);
     assert(exprCacheCount == fill && !runtimeFailed);
+    poleChecks();
     check("16777217-16777216", 1);
     check("1.0000000001-1", 1e-10);
     String sum = "1";

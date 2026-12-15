@@ -1,0 +1,2 @@
+10 PRINT VAL("12xyz")
+20 PRINT VAL("xyz")

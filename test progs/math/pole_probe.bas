@@ -1,0 +1,9 @@
+10 REM Diagnostic only. A domain error should stop at line 30.
+20 PREC 9:DEG
+30 X=TAN(90)
+40 PRINT X
+50 PRINT X/(10^16)
+60 PRINT "CONTINUED"
+70 PRINT FACT(13)
+80 PRINT FACT(13)/100
+90 RAD:PREC 6

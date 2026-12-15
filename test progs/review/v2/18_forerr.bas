@@ -1,0 +1,2 @@
+10 FOR I=1 TO 1/0
+20 NEXT I

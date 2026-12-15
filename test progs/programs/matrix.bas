@@ -1,0 +1,15 @@
+10 REM Multiply a 2 by 3 matrix by a 3 by 2 matrix
+20 DIM A(1,2):DIM B(2,1):DIM C(1,1)
+30 FOR I=0 TO 1
+40 FOR K=0 TO 2
+50 A(I,K)=3*I+K+1:B(K,I)=2*K+I+7
+60 NEXT K
+70 NEXT I
+80 FOR I=0 TO 1
+90 FOR J=0 TO 1
+100 FOR K=0 TO 2
+110 C(I,J)=C(I,J)+A(I,K)*B(K,J)
+120 NEXT K
+130 PRINT C(I,J)
+140 NEXT J
+150 NEXT I

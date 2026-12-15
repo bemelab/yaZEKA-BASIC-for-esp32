@@ -1,0 +1,1 @@
+10 PRINT HYPOT(3,4)

@@ -1,0 +1,4 @@
+10 A$="123"
+20 PRINT VAL(A$)
+30 A$="456"
+40 PRINT VAL(A$)

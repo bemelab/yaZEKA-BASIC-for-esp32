@@ -1,0 +1,6 @@
+10 INPUT "Name? ";N$
+20 INPUT "Radius? ";R
+30 IF R<0 THEN PRINT "Try again":GOTO 20
+40 PREC 2
+50 PRINT N$;" / ";PI*R^2
+60 END

@@ -1,0 +1,5 @@
+10 PREC 0
+20 FOR I=1 TO 4
+30 PRINT I;" -> ";I^2
+40 NEXT I
+50 END

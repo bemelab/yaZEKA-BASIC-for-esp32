@@ -1,0 +1,6 @@
+10 A=0:T=MILLIS
+20 FOR I=1 TO 10000
+30 A=A+1
+40 NEXT I
+50 D=MILLIS-T
+60 PRINT "Count = ";A;"  ms = ";D

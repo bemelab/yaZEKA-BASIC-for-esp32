@@ -10,11 +10,6 @@ bool validVariableIndex(int index) {
   return index >= 0 && index < variableCount;
 }
 
-// String variable storage (separate for efficiency)
-#define MAX_STRING_VARS 50
-String stringVars[MAX_STRING_VARS];
-int stringVarCount = 0;
-
 // =================================================================
 // VARIABLE INDEX CACHE - for fast repeated access
 // =================================================================
@@ -109,13 +104,11 @@ int getOrCreateVariable(String name) {
   variables[idx].value = 0;
   variables[idx].strValue = "";
   variables[idx].arrayData = NULL;
-  variables[idx].strArrayData = NULL;
   variables[idx].totalSize = 0;
   variables[idx].numDims = 0;
   variables[idx].dims[0] = 0;
   variables[idx].dims[1] = 0;
   variables[idx].dims[2] = 0;
-  variables[idx].isString = name.endsWith("$");
   variableCount++;
 
   // Add to cache
@@ -183,7 +176,6 @@ void setStringValue(String name, const String& value) {
     return;
   }
   variables[idx].strValue = value;
-  variables[idx].isString = true;
 }
 
 // Clear all variables

@@ -102,6 +102,10 @@ Pre-existing in 557da1a. At f6232cb the test/host/string_checks.cpp assertion ru
 
 Pre-existing in 557da1a. On 3e65efc, capture("LEN(\"A=B\")") failed to return 3.000000 in test/host/string_checks.cpp. Console and assignment dispatch now share the quote- and nesting-aware scanner. Direct calls, array index comparisons, numbered stores, the full host suite and esp32dev build passed. See the review for board confirmation.
 
+## 111 · Unused variable storage
+
+Resource improvement from c2bc174. The layout assertion sizeof(Variable) < payload + alignof(Variable) failed in test/host/memory.cpp. The ESP32 ELF showed 800 bytes for an unused stringVars array and 7200 for variables. Removing the unused array, counter, unused pointer and write-only isString flag reduced the variable table to 6400 bytes. The focused check, full host suite and esp32dev build passed. Static RAM fell from 58864 to 57264 bytes. The array and string APIs are unchanged.
+
 ## New entry template
 
 - ID and classification

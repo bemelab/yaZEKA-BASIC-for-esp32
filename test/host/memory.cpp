@@ -39,6 +39,11 @@ static void run() {
 }
 
 int main() {
+  // Two strings, one numeric scalar, a numeric array pointer, dimensions,
+  // rank and element count. Allow tail padding for the host ABI.
+  constexpr size_t payload = 2 * sizeof(String) + sizeof(double) +
+      sizeof(double*) + (MAX_DIMENSIONS + 2) * sizeof(int);
+  assert(sizeof(Variable) < payload + alignof(Variable));
   newProgram();
   for (int i = 0; i < MAX_VARIABLES; ++i)
     setVariableValue("V" + std::to_string(i), i + 1);

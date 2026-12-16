@@ -15,11 +15,9 @@ struct Variable {
   double value;
   String strValue;
   double* arrayData;
-  String* strArrayData;
   int dims[MAX_DIMENSIONS];
   int numDims;
   int totalSize;
-  bool isString;
 };
 
 extern Variable variables[MAX_VARIABLES];

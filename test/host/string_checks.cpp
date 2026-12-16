@@ -23,6 +23,17 @@ static std::string capture(const String& input, bool serial = false) {
 
 void stringChecks() {
   newProgram();
+  assert(capture("PRINT 1/0+LEN(GHOST$)") == "Division by zero\n");
+  assert(runtimeFailed && findVariable("GHOST$") < 0);
+  assert(capture("PRINT 1/0+LEN(SPACE$(256))") == "Division by zero\n");
+  assert(capture("PRINT LEN(SPACE$(256))+1/0") == "String too long\n");
+  assert(capture("PRINT 1/0+INSTR(A$,B$)") == "Division by zero\n");
+  assert(findVariable("A$") < 0 && findVariable("B$") < 0);
+  assert(capture("PRINT 3+4*LEN(SPACE$(1+LEN(\"A )\")))") == "19.000000\n");
+  assert(capture("PRINT 3+VAL(\"1.25\")+ASC(\"Z\")") == "94.250000\n");
+  assert(capture("PRINT 1+INSTR(\"A )B\",\"B\")") == "5.000000\n");
+  assert(capture("PRINT 2+3") == "5.000000\n");
+  newProgram();
   const std::string full = "X=7" + std::string(MAX_INPUT_LENGTH - 3, ' ');
   capture(full + "\r", true);
   assert(getVariableValue("X") == 7);

@@ -240,7 +240,8 @@ static void compilePostfix(const String& postfix, CompiledExpr& ce) {
   ce.compiled = true;
 }
 
-// Evaluation is synchronous. No nested evaluation occurs inside an instruction.
+// Nested numeric arguments use the free portion of the operand stack.
+static int evalBase = 0;
 static double evalStack[STACK_SIZE];
 static int evalStackPtr = 0;
 
@@ -262,7 +263,7 @@ static void VM_HOT epush(double value) {
 }
 
 static double VM_HOT epop() {
-  if (evalStackPtr > 0) return evalStack[--evalStackPtr];
+  if (evalStackPtr > evalBase) return evalStack[--evalStackPtr];
   runtimeError("Missing operand");
   return 0;
 }
@@ -294,18 +295,44 @@ static double guardedTrig(uint8_t op, double value, bool radians) {
 int evaluatorRuns = 0;
 #endif
 
+static void pushStringCall(const String& postfix, int& cursor) {
+  const int open = postfix.indexOf('(', cursor + 1);
+  if (open < 0) {
+    runtimeError("Invalid string call");
+    return;
+  }
+  const String name = postfix.substring(cursor + 1, open);
+  cursor = open;
+  const int outerBase = evalBase;
+  evalBase = evalStackPtr;
+  const double result = numericStringCall(name, postfix, cursor);
+  evalStackPtr = evalBase;
+  evalBase = outerBase;
+  if (runtimeFailed) return;
+  if (!std::isfinite(result)) {
+    runtimeError("Invalid numeric string result");
+    return;
+  }
+  epush(result);
+  if (postfix.charAt(cursor) == ' ') ++cursor;
+}
+
 // Stream uncached and long expressions without allocating an unbounded token array.
 static double VM_HOT evaluate(const CompiledExpr* compiled, const String* postfix, bool isRad) {
 #ifndef ARDUINO
   ++evaluatorRuns;
 #endif
-  evalStackPtr = 0;
+  evalStackPtr = evalBase;
   double v1, v2, res;
   int cursor = 0, literal = 0;
   while (!runtimeFailed && (compiled ? cursor < compiled->count : cursor < (int)postfix->length())) {
     PostfixToken token{};
     double number = 0;
     if (!compiled) {
+      if (postfix->charAt(cursor) == '@') {
+        pushStringCall(*postfix, cursor);
+        continue;
+      }
       int end = postfix->indexOf(' ', cursor);
       if (end < 0) end = postfix->length();
       decodeToken(postfix->substring(cursor, end), token, number);
@@ -435,7 +462,7 @@ static double VM_HOT evaluate(const CompiledExpr* compiled, const String* postfi
   }
 
   if (runtimeFailed) return NAN;
-  if (evalStackPtr != 1) {
+  if (evalStackPtr != evalBase + 1) {
     runtimeError("Invalid expression");
     return NAN;
   }

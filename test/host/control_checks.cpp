@@ -1,3 +1,4 @@
+#include "Calculator.h"
 #include "Expressions.h"
 #include "Console.h"
 #include "Program.h"
@@ -19,11 +20,10 @@ static std::string runCase(std::initializer_list<const char*> lines) {
 }
 
 void controlChecks() {
-  extern int floatingFormats;
-  floatingFormats = 0;
+  bool dynamic = false;
+  assert(calculator.toPostfix("LEN(A$)", &dynamic) == "@LEN(A$)" && dynamic);
   assert(runCase({"10 PRINT LEN(\"AB\")", "20 PRINT ASC(\"A\")",
                   "30 PRINT INSTR(\"AB\",\"B\")"}) == "2.000000\n65.000000\n2.000000\n");
-  assert(floatingFormats == 0);
   extern int cacheProbes;
   newProgram();
   for (auto line : {"10 DIM B(1)", "20 FOR I=1 TO 5", "30 B(1)=I",

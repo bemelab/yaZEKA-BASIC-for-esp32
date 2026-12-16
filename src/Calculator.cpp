@@ -13,9 +13,6 @@
 ExprCache exprCache[MAX_EXPR_CACHE];
 int exprCacheCount = 0;
 Calculator calculator;
-#ifndef ARDUINO
-int floatingFormats = 0;
-#endif
 
 int roundToInt(double v) {
   if (!std::isfinite(v) || v > INT_MAX || v < INT_MIN) {
@@ -91,23 +88,18 @@ String Calculator::toPostfix(String input, bool* dynamic) {
         if (name == "PI" || name == "E") out += name + " ";
         else if (name == "MILLIS" && !call) out += "0 MILLIS ";
         else if (call && (name == "LEN" || name == "ASC" || name == "VAL" || name == "INSTR")) {
-          // Resolve before starting the postfix VM. Nested numeric arguments can
-          // use the same VM, and mutable string values must never be cached.
+          // Stream the whole call as one operand. Do not evaluate its arguments
+          // until the VM reaches it, even when they contain nested calls.
           if (dynamic) *dynamic = true;
-          double value = numericStringCall(name, input, i);
+          const int end = expressionSeparator(input, i + 1, '\0', true);
           if (runtimeFailed) return "";
-          if (!std::isfinite(value)) return invalid("Invalid numeric string result");
-          char literal[32];
-          if (name == "VAL") {
-#ifndef ARDUINO
-            ++floatingFormats;
-#endif
-            snprintf(literal, sizeof(literal), "%.17g ", value);
-          } else {
-            // LEN, ASC and INSTR return bounded integers.
-            snprintf(literal, sizeof(literal), "%d ", static_cast<int>(value));
-          }
-          out += literal;
+          const size_t expected = out.length() + name.length() + end - i + 3;
+          out += "@";
+          out += name;
+          out += input.substring(i, end + 1);
+          out += " ";
+          if (out.length() != expected) return invalid("Out of memory");
+          i = end + 1;
         }
         else if (isFunc(name)) {
           if (!call && arity(name) != 1) return invalid();

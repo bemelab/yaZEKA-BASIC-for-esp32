@@ -94,6 +94,10 @@ Resource improvement from 734c5fb. LEN("AB"), ASC("A") and INSTR("AB","B") cause
 
 Performance improvement from 1550e21. The initial combined test on 734c5fb recorded 15 cache comparisons for five operand evaluations in B(1)=I, A=B(1) and IF A>0 THEN X=A+1. Per-operand slot hints now verify the full expression before reuse. test/host/control_checks.cpp checks the five-comparison bound and forced recycling of all slots while the loop is active. Host suite, 13032 differential cases and esp32dev build passed. COM15 median times over five runs improved from 430 to 379 ms for the array and 299 to 287 ms for IF. See [results](test/stress/results-94.txt).
 
+## 107 · Evaluate numeric string calls in operand order
+
+Pre-existing in 557da1a. At f6232cb the test/host/string_checks.cpp assertion runtimeFailed && findVariable("GHOST$") < 0 failed for PRINT 1/0+LEN(GHOST$). Eager calls also replaced division errors with later string errors. The streamed VM now executes a deferred call in sequence and preserves prior operands using a bounded stack base. Nested operands share the 100-entry stack. This removes formatting and reparsing for VAL and the issue 88 integer functions. Error order, nested calls, recovery, the full host suite and esp32dev build passed. Board confirmation is tracked in the review.
+
 ## New entry template
 
 - ID and classification

@@ -9,7 +9,7 @@ root = Path(__file__).resolve().parents[2]
 rng = random.Random(7892)
 
 
-def build(revision, directory):
+def build(revision, directory, driver="driver.cpp"):
     paths = ["src", "include", "test/host/Arduino.h"]
     if revision == "working":
         files = sp.check_output(["git", "ls-files", "--cached", "--others",
@@ -25,7 +25,7 @@ def build(revision, directory):
                     sp.check_output(["git", "show", revision+":"+name]))
             dest.write_bytes(data)
     sp.run(["cl", "/nologo", "/O2", "/EHsc", "/std:c++17", "/Itest/host",
-            "/Iinclude", "/Fedriver.exe", str(root/"test/reliability/driver.cpp"),
+            "/Iinclude", "/Fedriver.exe", str(root/"test/reliability"/driver),
             *map(str, sorted((directory/"src").glob("*.cpp")))], cwd=directory, check=True)
     return directory/"driver.exe"
 

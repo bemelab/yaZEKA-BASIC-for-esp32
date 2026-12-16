@@ -1,0 +1,62 @@
+Revision 557da1a
+LEN("A=B") -> Reserved numeric name| failed=1 names=
+PRINT LEN("A=B") -> 3.000000| failed=0 names=
+PRINT 1/0+GHOST -> Division by zero| failed=1 names=
+PRINT 1/0+LEN(GHOST$) -> Division by zero| failed=1 names=GHOST$,
+PRINT 1/0+LEN(SPACE$(256)) -> String too long| failed=1 names=
+PRINT LEN(SPACE$(256))+1/0 -> String too long| failed=1 names=
+PRINT VAL("12x") -> 12.000000| failed=0 names=
+PRINT MILLIS(7) -> 0.000000| failed=0 names=
+PRINT 1=1 -> 1.000000| failed=0 names=
+PRINT 1 AND 0 OR 1 -> 1.000000| failed=0 names=
+PRINT 1+(2,3) -> Invalid expression| failed=1 names=
+PRINT 1E5 -> Invalid expression| failed=1 names=
+PRINT LEN(CHR$(0)) -> 1.000000| failed=0 names=
+PRINT 1/0+VAL("3") -> Division by zero| failed=1 names=
+PRINT 10^309 -> Math domain or range error| failed=1 names=
+PRINT FACT(-0.5) -> 1.000000| failed=0 names=
+PRINT 1/0+INSTR(A$,B$) -> Division by zero| failed=1 names=A$,B$,
+A=1\10 IF A THEN PRINT 42 ELSE PRINT 7\RUN -> A = 1.000000|10 IF A THEN PRINT 42 ELSE PRINT 7|42.000000| failed=0 names=A,
+10 FOR I=1 TO 2\20 IF I=1 THEN GOSUB 60\30 NEXT\40 END\60 RETURN\RUN -> 10 FOR I=1 TO 2|20 IF I=1 THEN GOSUB 60|30 NEXT|40 END|60 RETURN| failed=0 names=I,
+
+Revision 734c5fb
+LEN("A=B") -> Reserved numeric name| failed=1 names=
+PRINT LEN("A=B") -> 3.000000| failed=0 names=
+PRINT 1/0+GHOST -> Division by zero| failed=1 names=
+PRINT 1/0+LEN(GHOST$) -> Division by zero| failed=1 names=GHOST$,
+PRINT 1/0+LEN(SPACE$(256)) -> String too long| failed=1 names=
+PRINT LEN(SPACE$(256))+1/0 -> String too long| failed=1 names=
+PRINT VAL("12x") -> 12.000000| failed=0 names=
+PRINT MILLIS(7) -> 0.000000| failed=0 names=
+PRINT 1=1 -> 1.000000| failed=0 names=
+PRINT 1 AND 0 OR 1 -> 1.000000| failed=0 names=
+PRINT 1+(2,3) -> Invalid expression| failed=1 names=
+PRINT 1E5 -> Invalid expression| failed=1 names=
+PRINT LEN(CHR$(0)) -> 1.000000| failed=0 names=
+PRINT 1/0+VAL("3") -> Division by zero| failed=1 names=
+PRINT 10^309 -> Math domain or range error| failed=1 names=
+PRINT FACT(-0.5) -> 1.000000| failed=0 names=
+PRINT 1/0+INSTR(A$,B$) -> Division by zero| failed=1 names=A$,B$,
+A=1\10 IF A THEN PRINT 42 ELSE PRINT 7\RUN -> A = 1.000000|10 IF A THEN PRINT 42 ELSE PRINT 7|42.000000| failed=0 names=A,
+10 FOR I=1 TO 2\20 IF I=1 THEN GOSUB 60\30 NEXT\40 END\60 RETURN\RUN -> 10 FOR I=1 TO 2|20 IF I=1 THEN GOSUB 60|30 NEXT|40 END|60 RETURN| failed=0 names=I,
+
+Revision 21abc8a
+LEN("A=B") -> Reserved numeric name| failed=1 names=
+PRINT LEN("A=B") -> 3.000000| failed=0 names=
+PRINT 1/0+GHOST -> Division by zero| failed=1 names=
+PRINT 1/0+LEN(GHOST$) -> Division by zero| failed=1 names=GHOST$,
+PRINT 1/0+LEN(SPACE$(256)) -> String too long| failed=1 names=
+PRINT LEN(SPACE$(256))+1/0 -> String too long| failed=1 names=
+PRINT VAL("12x") -> 12.000000| failed=0 names=
+PRINT MILLIS(7) -> 0.000000| failed=0 names=
+PRINT 1=1 -> 1.000000| failed=0 names=
+PRINT 1 AND 0 OR 1 -> 1.000000| failed=0 names=
+PRINT 1+(2,3) -> Invalid expression| failed=1 names=
+PRINT 1E5 -> Invalid expression| failed=1 names=
+PRINT LEN(CHR$(0)) -> 1.000000| failed=0 names=
+PRINT 1/0+VAL("3") -> Division by zero| failed=1 names=
+PRINT 10^309 -> Math domain or range error| failed=1 names=
+PRINT FACT(-0.5) -> 1.000000| failed=0 names=
+PRINT 1/0+INSTR(A$,B$) -> Division by zero| failed=1 names=A$,B$,
+A=1\10 IF A THEN PRINT 42 ELSE PRINT 7\RUN -> A = 1.000000|10 IF A THEN PRINT 42 ELSE PRINT 7|42.000000| failed=0 names=A,
+10 FOR I=1 TO 2\20 IF I=1 THEN GOSUB 60\30 NEXT\40 END\60 RETURN\RUN -> 10 FOR I=1 TO 2|20 IF I=1 THEN GOSUB 60|30 NEXT|40 END|60 RETURN| failed=0 names=I,

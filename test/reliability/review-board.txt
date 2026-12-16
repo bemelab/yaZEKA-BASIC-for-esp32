@@ -1,0 +1,3 @@
+initial Free bytes: 309780 Largest block: 110580
+final Free bytes: 309716 Largest block: 110580
+PASS 107, 108 and 100 variable slots

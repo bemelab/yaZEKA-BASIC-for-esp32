@@ -1,5 +1,12 @@
 # Interpreter reliability checks
 
+## Follow-up review
+
+See [review 96](REVIEW96.md) for fixes, board evidence and remaining work. The original observations below describe earlier builds.
+
+- [x] Issue 95 ran [hour.bas](hour.bas) on COM15 at revision 21abc8a. The [log](hour.txt) records 3602891 board milliseconds and 3602.86 host seconds, 1600 blocks of 50000 iterations and 80000000 iterations in total. Each block printed its sequence and the expected sum of 1250025000. The runner validates every block and logs the first and every 60th. Free heap was 308356 bytes before the run and after NEW. The largest free block was 110580 bytes. The later parser and storage fixes received separate board checks.
+- [x] To repeat, use an idle board with an empty listing and no unsaved variables. Run python -B test/reliability/hour.py COM15 using pyserial. This resets variables, sets PREC 6 and occupies the serial port for about one hour. Start shortly after boot to avoid a MILLIS wrap during the test.
+
 ## Revision comparison (87, 90, 91)
 
 Run from the repository root in an x64 Visual Studio developer prompt with Python 3.13 and Git. Use Python without -O so assertions are enabled.

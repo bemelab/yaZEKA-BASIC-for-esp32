@@ -60,8 +60,10 @@ def test(device, cache_only):
             store(text)
             if not n%100:
                 print("Stored",n,flush=True)
-        cmd("501 PRINT 99","Program memory full!")
-        print("PASS rejected line 501",flush=True)
+        for n in range(501,1001):
+            store(f"{n} REM")
+        cmd("1001 PRINT 99","Program memory full!")
+        print("PASS rejected line 1001",flush=True)
         heap("listing")
         cube=[(17*k+3)%997 for k in range(8000)]
         checksum=sum(range(70,335))+cube[12*400+3*20+4]+255

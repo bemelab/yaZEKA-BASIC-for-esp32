@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include "BasicConfig.h"
+#include "Listing.h"
 
 enum ProgramState { IDLE, RUNNING, AWAIT_INPUT };
 
@@ -34,9 +35,7 @@ struct WhileLoopState {
   Continuation condition;
 };
 
-extern String programLines[MAX_PROGRAM_LINES];
-extern int    lineNumbers[MAX_PROGRAM_LINES];
-extern int    programSize;
+extern int& programSize;
 extern ProgramState programState;
 extern int pc;
 extern bool jumped;

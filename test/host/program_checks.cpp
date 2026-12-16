@@ -91,10 +91,16 @@ void programChecks() {
   assert(printPrecision == 2);
   processInput("PREC 6");
 
+  for (int i = 1000; i > 0; --i) storeLine(std::to_string(i)+" REM");
+  assert(programSize == 1000 && !runtimeFailed);
+  storeLine("1001 REM");
+  assert(runtimeFailed && programSize == 1000 && findLineIndex(1001) == -1);
+  newProgram();
   for (int i = 500; i > 0; --i) storeLine(std::to_string(10*i)+" REM");
   assert(programSize == 500);
   storeLine("5010 REM");
-  assert(programSize == 500 && findLineIndex(5010) == -1);
+  assert(programSize == 501 && findLineIndex(5010) == 500);
+  storeLine("5010");
   storeLine("2500");
   assert(findLineIndex(2500) == -1 && findLineIndex(2510) == 249);
   storeLine("2500 GOSUB 4990");

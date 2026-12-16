@@ -110,6 +110,10 @@ Resource improvement from c2bc174. The layout assertion sizeof(Variable) < paylo
 
 At 6a98ac5 the injected 21-byte postfix reserve failure was ignored and X=12345678901234567890 replaced X=7. The test/host/memory.cpp rollback assertion failed. Check operator and postfix writes, reserve variable names and stage strings before creating slots. VAL accepts a leading numeric prefix and returns zero without one. FACT truncates before validation. CHR$(0) is consistently empty. The host suite including simulated failures and ESP32 build passed. These tests cover selected allocation sites, not exhaustive allocator failure.
 
+## 97-99 / 86 · Paged listing and statement VM
+
+At bc455d9 line 501 failed the extended capacity check. Compile statement opcodes and branch offsets on edit and allocate pages on demand. Host program_checks covers 1000 lines and rejection of line 1001. verify.cmd and 13032 differential runs passed. No board upload. Operand parsing still uses source text.
+
 ## New entry template
 
 - ID and classification

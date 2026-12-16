@@ -6,7 +6,7 @@
 #include "Arrays.h"
 #include "StringFunctions.h"
 
-static void stripComments(String& line) {
+void stripComments(String& line) {
   // Remove comments before splitting statements or choosing an IF branch.
   bool inQuote = false;
   bool statementStart = true;
@@ -49,7 +49,7 @@ static void stripComments(String& line) {
   line.trim();
 }
 
-static int statementEnd(const String& text, int start, int limit) {
+int statementEnd(const String& text, int start, int limit) {
   bool quoted = false;
   for (int i = start; i < limit; ++i) {
     char c = text.charAt(i);
@@ -187,46 +187,6 @@ void executeNextBasicLine() {
     return;
   }
 
-  String line = programLines[pc];
-
-  if (line.startsWith("'")) {
-    pc++;
-    return;
-  }
-
-  stripComments(line);
-
-  if (line.length() == 0) {
-    pc++;
-    return;
-  }
-
-  if (resume.end > 0) {
-    executeStatements(line.substring(resume.offset, resume.end), resume.offset, resume.branch);
-  } else {
-    executeStatements(line, 0, false);
-  }
+  executeBytecode(resume.offset, resume.end ? resume.end : listing[pc].length, resume.branch);
   if (programState == RUNNING && !jumped) ++pc;
-}
-
-// Keep offsets relative to the original stored line, including leading spaces.
-void executeStatements(const String& text, int base, bool branch) {
-  const int length = text.length();
-  int start = 0;
-  while (start < length && programState == RUNNING && !jumped) {
-    while (start < length && isspace(text.charAt(start))) ++start;
-    if (start == length) break;
-    const bool conditional = text.substring(start, start + 3).equalsIgnoreCase("IF ");
-    if (conditional && branch) {
-      runtimeError("Nested IF requires a separate line");
-      return;
-    }
-
-    // IF selects a branch from the entire remaining line, including colons.
-    const int end = conditional ? length : statementEnd(text, start, length);
-    int next = end + 1;
-    afterStatement = {pc, next < length ? base + next : -1, base + length, branch};
-    if (end > start) executeSingleStatement(text.substring(start, end), base + start);
-    start = next;
-  }
 }

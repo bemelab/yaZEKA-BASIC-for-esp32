@@ -5,9 +5,6 @@
 #include "Variables.h"
 #include "Expressions.h"
 
-String programLines[MAX_PROGRAM_LINES];
-int    lineNumbers[MAX_PROGRAM_LINES];
-int    programSize = 0;
 ProgramState programState = IDLE;
 int pc = 0;
 bool jumped = false;  // Global flag for jump detection
@@ -20,20 +17,9 @@ int forLoopStackPtr = -1;
 WhileLoopState whileLoopStack[MAX_LOOP_DEPTH];
 int whileLoopStackPtr = -1;
 
-// Program lines stay sorted after every insertion and deletion.
-static int lowerBound(int lineNum) {
-  int lo = 0, hi = programSize;
-  while (lo < hi) {
-    const int mid = lo + (hi - lo) / 2;
-    if (lineNumbers[mid] < lineNum) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
-}
-
 int findLineIndex(int lineNum) {
   if (programSize && lineNumbers[0] == lineNum) return 0;
-  const int pos = lowerBound(lineNum);
+  const int pos = listing.lower(lineNum);
   return pos < programSize && lineNumbers[pos] == lineNum ? pos : -1;
 }
 
@@ -100,50 +86,14 @@ void storeLine(String line, bool echo) {
     return;
   }
 
-  const int existingIndex = lowerBound(lineNum);
-
-  if (existingIndex < programSize && lineNumbers[existingIndex] == lineNum) {
-    if (code.length() == 0) {
-      // Delete line
-      programSize--;
-      for (int i = existingIndex; i < programSize; i++) {
-        lineNumbers[i] = lineNumbers[i + 1];
-        programLines[i] = std::move(programLines[i + 1]);
-      }
-      releaseText(programLines[programSize]);
-      if (echo) {
-        Serial.print(lineNum);
-        Serial.println(" deleted");
-      }
-    } else {
-      // Update line
-      programLines[existingIndex] = std::move(code);
-      if (echo) {
-        Serial.println(line);
-      }
-    }
-  } else {
-    if (code.length() == 0) return;
-    if (programSize >= MAX_PROGRAM_LINES) {
-      runtimeError("Program memory full!");
-      return;
-    }
-
-    const int insertPos = existingIndex;
-
-    for (int i = programSize; i > insertPos; i--) {
-      lineNumbers[i] = lineNumbers[i - 1];
-      programLines[i] = std::move(programLines[i - 1]);
-    }
-
-    lineNumbers[insertPos] = lineNum;
-    programLines[insertPos] = std::move(code);
-    programSize++;
-
-    // Echo the stored line
-    if (echo) {
-      Serial.println(line);
-    }
+  const bool deleting = !length;
+  if (deleting && findLineIndex(lineNum) < 0) return;
+  if (!listing.put(lineNum,std::move(code))) return;
+  if (echo) {
+    if (deleting) {
+      Serial.print(lineNum);
+      Serial.println(" deleted");
+    } else Serial.println(line);
   }
 }
 
@@ -185,8 +135,7 @@ void releaseText(String& text) {
 void newProgram() {
   clearPreparedLines();
   runtimeFailed = false;
-  for (int i = 0; i < programSize; ++i) releaseText(programLines[i]);
-  programSize = 0;
+  listing.reset();
   clearVariables();
   resetExecution();
   clearExprCache();

@@ -61,26 +61,16 @@ void executeRandomize(const String& args) {
   randomSeed(static_cast<uint32_t>(seed));
 }
 
-void executeSingleStatement(String line, int offset) {
-  line.trim();
-  if (line.length() == 0) return;
-
-  String command, args;
-  int firstSpace = line.indexOf(' ');
-
-  if (firstSpace != -1) {
-    command = line.substring(0, firstSpace);
-    args = line.substring(firstSpace + 1);
-  } else {
-    command = line;
-    args = "";
+void dispatch(const Instruction& ins, String line) {
+  const int offset = ins.start;
+  const uint8_t cmd = ins.op;
+  String args = line.substring(ins.argument-offset);
+  if (args.length() != size_t(ins.end-ins.argument)) {
+    runtimeError("Out of memory");
+    return;
   }
-
-  command.toUpperCase();
   args.trim();
-
-  // Use fast token lookup instead of string comparisons
-  uint8_t cmd = lookupCommand(command);
+  line.trim();
 
   if (args.length() && (cmd == CMD_RETURN || cmd == CMD_WEND || cmd == CMD_END ||
                         cmd == CMD_RAD || cmd == CMD_DEG)) {
@@ -157,36 +147,24 @@ void executeSingleStatement(String line, int offset) {
       break;
 
     case CMD_IF: {
-      const int thenPos = findKeyword(line, "THEN", firstSpace + 1);
-      if (thenPos < 0) {
+      if (!ins.thenAt) {
         runtimeError("IF without THEN");
         return;
       }
-      const int thenStart = thenPos + 4;
-      const int elsePos = findKeyword(line, "ELSE", thenStart);
-      String condition = line.substring(firstSpace + 1, thenPos);
-      String yes = elsePos < 0 ? line.substring(thenStart) : line.substring(thenStart, elsePos);
-      String no = elsePos < 0 ? String() : line.substring(elsePos + 4);
+      String condition = line.substring(ins.argument-offset, ins.thenAt-offset);
       condition.trim();
-      int firstYes = 0;
-      while (firstYes < (int)yes.length() && isspace(yes.charAt(firstYes))) ++firstYes;
-      if (!condition.length() || firstYes == (int)yes.length() || (elsePos >= 0 && !no.length())) {
+      const int yes = ins.thenAt + 4;
+      const int end = ins.elseAt ? ins.elseAt : ins.end;
+      int first = yes;
+      while (first < end && isspace(programLines[pc].charAt(first))) ++first;
+      if (!condition.length() || first == end || (ins.elseAt && ins.elseAt+4 >= ins.end)) {
         runtimeError("Incomplete IF statement");
         return;
       }
-      const bool takeThen = evalExprFast(condition, isRadiansMode) != 0;
-      if (runtimeFailed || (!takeThen && elsePos < 0)) return;
-      String& selected = takeThen ? yes : no;
-      int start = 0;
-      while (start < (int)selected.length() && isspace(selected.charAt(start))) ++start;
-      if (isDigit(selected.charAt(start))) {
-        int colon = selected.indexOf(':');
-        String target = colon < 0 ? selected : selected.substring(0, colon);
-        target.trim();
-        jumpToLine(target);
-      } else {
-        executeStatements(selected, offset + (takeThen ? thenStart : elsePos + 4), true);
-      }
+      const bool take = evalExprFast(condition, isRadiansMode) != 0;
+      if (runtimeFailed) return;
+      if (take) executeBytecode(yes,end,true);
+      else if (ins.elseAt) executeBytecode(ins.elseAt+4,ins.end,true);
       break;
     }
 

@@ -45,12 +45,32 @@ String Calculator::toPostfix(String input, bool* dynamic) {
   int top = 0;
   auto push = [&](const String& op) {
     if (top == STACK_SIZE) runtimeError("Operator stack overflow");
-    else ops[top++] = op;
+    else if (!op.length() || !ops[top].reserve(op.length())) runtimeError("Out of memory");
+    else {
+      ops[top] = op;
+      if (ops[top] != op) runtimeError("Out of memory");
+      else ++top;
+    }
   };
   // Each pair of parentheses owns its own argument count.
   uint8_t args[STACK_SIZE] = {};
   int depth = 0;
   String out;
+  auto emit = [&](const String& token, size_t length) {
+    if (runtimeFailed) return;
+    const size_t end = out.length() + length + 1;
+    if (!length || token.length() != length || !out.reserve(end)) {
+      runtimeError("Out of memory");
+      return;
+    }
+    out += token;
+    out += " ";
+    if (out.length() != end) runtimeError("Out of memory");
+  };
+  auto pop = [&]() {
+    --top;
+    emit(ops[top], ops[top].length());
+  };
   bool needValue = true;
   int i = 0;
   const int length = input.length();
@@ -68,7 +88,7 @@ String Calculator::toPostfix(String input, bool* dynamic) {
         ++i;
       }
       if (dots > 1 || digits == 0) return invalid();
-      out += input.substring(start, i) + " ";
+      emit(input.substring(start, i), i-start);
       needValue = false;
       continue;
     }
@@ -78,6 +98,7 @@ String Calculator::toPostfix(String input, bool* dynamic) {
       int start = i++;
       while (i < length && isalnum(input.charAt(i))) ++i;
       String name = input.substring(start, i);
+      if (name.length() != size_t(i-start)) return invalid("Out of memory");
       name.toUpperCase();
       while (i < length && isspace(input.charAt(i))) ++i;
       if (name == "AND" || name == "OR" || name == "XOR") {
@@ -85,8 +106,8 @@ String Calculator::toPostfix(String input, bool* dynamic) {
       } else {
         if (!needValue) return invalid();
         bool call = input.charAt(i) == '(';
-        if (name == "PI" || name == "E") out += name + " ";
-        else if (name == "MILLIS" && !call) out += "0 MILLIS ";
+        if (name == "PI" || name == "E") emit(name, name.length());
+        else if (name == "MILLIS" && !call) emit("0 MILLIS", 8);
         else if (call && (name == "LEN" || name == "ASC" || name == "VAL" || name == "INSTR")) {
           // Stream the whole call as one operand. Do not evaluate its arguments
           // until the VM reaches it, even when they contain nested calls.
@@ -109,7 +130,7 @@ String Calculator::toPostfix(String input, bool* dynamic) {
         else if (call) {
           push("ARRAY_" + name);
           continue;
-        } else out += "VAR_" + name + " ";
+        } else emit("VAR_" + name, name.length()+4);
         needValue = false;
         continue;
       }
@@ -122,7 +143,7 @@ String Calculator::toPostfix(String input, bool* dynamic) {
       continue;
     } else if (c == ')' || c == ',') {
       if (!depth) return invalid();
-      while (top && ops[top-1] != "(") out += ops[--top] + " ";
+      while (top && ops[top-1] != "(") pop();
       if (!top) return invalid();
       if (c == ',') {
         if (needValue || args[depth-1] >= MAX_DIMENSIONS) return invalid();
@@ -134,14 +155,14 @@ String Calculator::toPostfix(String input, bool* dynamic) {
         String fn = top ? ops[top-1] : String();
         if (needValue) {
           if (fn != "MILLIS" || count != 1) return invalid();
-          out += "0 ";
+          emit("0", 1);
         }
         if (fn.startsWith("ARRAY_")) {
           --top;
-          out += String("GET") + String(count) + "_" + fn.substring(6) + " ";
+          emit(String("GET") + String(count) + "_" + fn.substring(6), fn.length()-1);
         } else if (isFunc(fn)) {
           if (count != arity(fn)) return invalid();
-          out += ops[--top] + " ";
+          pop();
         } else if (count != 1) return invalid();
         needValue = false;
       }
@@ -166,14 +187,15 @@ String Calculator::toPostfix(String input, bool* dynamic) {
     while (top && ops[top-1] != "(") {
       int previous = getPrecedence(ops[top-1]);
       if (previous < precedence || (previous == precedence && op == "^")) break;
-      out += ops[--top] + " ";
+      pop();
     }
     push(op);
     needValue = true;
   }
   if (runtimeFailed) return "";
   if (depth || needValue) return invalid();
-  while (top) out += ops[--top] + " ";
+  while (top) pop();
+  if (runtimeFailed) return "";
   out.trim();
   return out;
 }

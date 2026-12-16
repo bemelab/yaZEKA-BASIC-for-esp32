@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include "Program.h"
 #include "Console.h"
 #include <cmath>
@@ -45,7 +46,7 @@ int strASC(String s) {
 
 // CHR$(n) - character from ASCII code
 String strCHR(int n) {
-  if (n < 0 || n > 255) return "";
+  if (n <= 0 || n > 255) return "";
   char c = (char)n;
   return String(c);
 }
@@ -53,7 +54,10 @@ String strCHR(int n) {
 // VAL(s$) - convert string to number
 double strVAL(String s) {
   s.trim();
-  return s.toDouble();
+  // Match the console on both platforms. VAL consumes the numeric prefix.
+  char* end = nullptr;
+  double value = strtod(s.c_str(), &end);
+  return end == s.c_str() ? 0 : value;
 }
 
 // STR$(n) - convert number to string

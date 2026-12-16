@@ -1,3 +1,4 @@
+#include <utility>
 #include "Program.h"
 #include "Variables.h"
 #include "Calculator.h"
@@ -100,7 +101,15 @@ int getOrCreateVariable(String name) {
     return -1;
   }
   idx = variableCount;
+  if (!variables[idx].name.reserve(name.length())) {
+    runtimeError("Out of memory");
+    return -1;
+  }
   variables[idx].name = name;
+  if (variables[idx].name != name) {
+    runtimeError("Out of memory");
+    return -1;
+  }
   variables[idx].value = 0;
   variables[idx].strValue = "";
   variables[idx].arrayData = NULL;
@@ -169,13 +178,18 @@ void setStringValue(String name, const String& value) {
   }
   name.toUpperCase();
   int idx = findVariableFast(name);
-  if (idx < 0) idx = getOrCreateVariable(name);
-  if (idx < 0) return;
-  if (value.length() && !variables[idx].strValue.reserve(value.length())) {
+  String staged;
+  if (value.length() && !staged.reserve(value.length())) {
     runtimeError("Out of memory");
     return;
   }
-  variables[idx].strValue = value;
+  staged = value;
+  if (staged != value) {
+    runtimeError("Out of memory");
+    return;
+  }
+  if (idx < 0) idx = getOrCreateVariable(name);
+  if (idx >= 0) variables[idx].strValue = std::move(staged);
 }
 
 // Clear all variables

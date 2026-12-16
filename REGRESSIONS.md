@@ -106,6 +106,10 @@ Pre-existing in 557da1a. On 3e65efc, capture("LEN(\"A=B\")") failed to return 3.
 
 Resource improvement from c2bc174. The layout assertion sizeof(Variable) < payload + alignof(Variable) failed in test/host/memory.cpp. The ESP32 ELF showed 800 bytes for an unused stringVars array and 7200 for variables. Removing the unused array, counter, unused pointer and write-only isString flag reduced the variable table to 6400 bytes. The focused check, full host suite and esp32dev build passed. Static RAM fell from 58864 to 57264 bytes. The array and string APIs are unchanged.
 
+## 109–110 · Allocation and conversion checks
+
+At 6a98ac5 the injected 21-byte postfix reserve failure was ignored and X=12345678901234567890 replaced X=7. The test/host/memory.cpp rollback assertion failed. Check operator and postfix writes, reserve variable names and stage strings before creating slots. VAL accepts a leading numeric prefix and returns zero without one. FACT truncates before validation. CHR$(0) is consistently empty. The host suite including simulated failures and ESP32 build passed. These tests cover selected allocation sites, not exhaustive allocator failure.
+
 ## New entry template
 
 - ID and classification

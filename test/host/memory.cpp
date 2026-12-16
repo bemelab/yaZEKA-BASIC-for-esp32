@@ -39,6 +39,24 @@ static void run() {
 }
 
 int main() {
+  newProgram();
+  processInput("X=7");
+  failReserveLength = 21;
+  processInput("X=12345678901234567890");
+  assert(!failReserveLength && runtimeFailed && getVariableValue("X") == 7);
+  failReserveLength = 7;
+  processInput("NEWTEMP=1");
+  assert(!failReserveLength && runtimeFailed && findVariable("NEWTEMP") < 0);
+  processInput("NEWTEMP=1");
+  assert(!runtimeFailed && getVariableValue("NEWTEMP") == 1);
+  processInput("X=VAL(\"  -12.5kg\")");
+  assert(!runtimeFailed && getVariableValue("X") == -12.5);
+  processInput("X=VAL(\"text\")");
+  assert(!runtimeFailed && getVariableValue("X") == 0);
+  processInput("X=LEN(CHR$(0))");
+  assert(!runtimeFailed && getVariableValue("X") == 0);
+  processInput("X=FACT(4.9)");
+  assert(!runtimeFailed && getVariableValue("X") == 24);
   // Two strings, one numeric scalar, a numeric array pointer, dimensions,
   // rank and element count. Allow tail padding for the host ABI.
   constexpr size_t payload = 2 * sizeof(String) + sizeof(double) +

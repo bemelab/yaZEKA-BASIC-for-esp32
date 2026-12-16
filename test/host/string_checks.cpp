@@ -23,6 +23,15 @@ static std::string capture(const String& input, bool serial = false) {
 
 void stringChecks() {
   newProgram();
+  assert(capture("LEN(\"A=B\")") == "3.000000\n");
+  assert(capture("INSTR(\"A=B\",\"=\")") == "2.000000\n");
+  assert(capture("A(1=1)=42") == "A(1) = 42.000000\n");
+  assert(capture("A(1=1)") == "42.000000\n");
+  assert(capture("A(LEN(\"=\"))=7") == "A(1) = 7.000000\n");
+  storeLine("10 A(LEN(\"=\"))=9");
+  storeLine("20 PRINT A(1)");
+  assert(capture("RUN") == "9.000000\n");
+  newProgram();
   assert(capture("PRINT 1/0+LEN(GHOST$)") == "Division by zero\n");
   assert(runtimeFailed && findVariable("GHOST$") < 0);
   assert(capture("PRINT 1/0+LEN(SPACE$(256))") == "Division by zero\n");

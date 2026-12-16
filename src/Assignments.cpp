@@ -8,8 +8,9 @@
 
 // Immediate, numbered, compound and conditional assignments share one parser.
 void executeAssignment(const String& line, bool echo) {
-  const int eq = line.indexOf('=');
-  if (eq <= 0) {
+  const int eq = expressionSeparator(line, 0, '=', false);
+  if (runtimeFailed) return;
+  if (eq <= 0 || eq == (int)line.length()) {
     runtimeError("Expected assignment");
     return;
   }

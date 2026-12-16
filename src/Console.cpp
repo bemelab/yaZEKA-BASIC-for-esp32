@@ -141,8 +141,9 @@ void executeImmediate(String line) {
       Serial.println(args);
     }
   } else {
-    const int eq = safeLine.indexOf('=');
-    if (eq > 0 && isAlpha(safeLine.charAt(0)) &&
+    const int eq = expressionSeparator(safeLine, 0, '=', false);
+    if (runtimeFailed) return;
+    if (eq > 0 && eq < (int)safeLine.length() && isAlpha(safeLine.charAt(0)) &&
         String("<>!").indexOf(safeLine.charAt(eq - 1)) < 0) {
       executeAssignment(safeLine, true);
       return;

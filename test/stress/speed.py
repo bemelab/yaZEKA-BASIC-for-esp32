@@ -5,7 +5,7 @@ from pathlib import Path
 import serial
 
 
-def benchmark(device):
+def benchmark(device, repeat=1, selected=()):
     def send(text):
         device.write((text+"\r").encode("ascii"))
 
@@ -40,18 +40,21 @@ def benchmark(device):
         ("trig",1,10001), ("cache",10,None),
         ("lookup",30001,30001), ("constant",48,30001)
     ]:
+        if selected and name not in selected:
+            continue
         cmd("NEW","OK")
         root = Path(__file__).parent
         path = root/"cache.bas" if name=="cache" else root/"speed"/(name+".bas")
         for line in path.read_text().splitlines():
             store(line)
-        send("RUN")
-        expect("RUN")
-        ms = float(read(180))
-        expect(f"{result:.6f}")
-        if counter:
-            expect(f"{counter:.6f}")
-        print(name, ms, flush=True)
+        for _ in range(repeat):
+            send("RUN")
+            expect("RUN")
+            ms = float(read(180))
+            expect(f"{result:.6f}")
+            if counter:
+                expect(f"{counter:.6f}")
+            print(name, ms, flush=True)
     cmd("NEW","OK")
     cmd("LIST")
 
@@ -61,4 +64,4 @@ if __name__ == "__main__":
         device.dtr = device.rts = False
         device.port = sys.argv[1]
         device.open()
-        benchmark(device)
+        benchmark(device, int(sys.argv[2]) if len(sys.argv)>2 else 1, sys.argv[3:])

@@ -1,3 +1,4 @@
+#include "Expressions.h"
 #include "Console.h"
 #include "Program.h"
 #include "Variables.h"
@@ -23,6 +24,20 @@ void controlChecks() {
   assert(runCase({"10 PRINT LEN(\"AB\")", "20 PRINT ASC(\"A\")",
                   "30 PRINT INSTR(\"AB\",\"B\")"}) == "2.000000\n65.000000\n2.000000\n");
   assert(floatingFormats == 0);
+  extern int cacheProbes;
+  newProgram();
+  for (auto line : {"10 DIM B(1)", "20 FOR I=1 TO 5", "30 B(1)=I",
+                    "40 A=B(1)", "50 IF A>0 THEN X=A+1", "60 NEXT"}) storeLine(line);
+  startProgram();
+  for (int i = 0; i < 10; ++i) loop();
+  cacheProbes = 0;
+  for (int i = 0; i < 4; ++i) loop();
+  assert(getVariableValue("X") == 4 && !runtimeFailed);
+  assert(cacheProbes <= 5);
+  // Recycle every slot while the prepared lines are still active.
+  for (int i = 0; i < 120; ++i) evalExprFast(std::to_string(7000+i),true);
+  for (int i = 0; i < 12 && programState == RUNNING; ++i) loop();
+  assert(!runtimeFailed && getVariableValue("X") == 6 && programState == IDLE);
   newProgram();
   for (auto line : {"10 FOR K=1 TO 3", "20 GOSUB 60", "30 NEXT K", "40 END",
                     "60 RETURN"}) storeLine(line);

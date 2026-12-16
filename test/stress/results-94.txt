@@ -1,0 +1,34 @@
+COM15 before 734c5fb
+array 434.0
+array 430.0
+array 429.0
+array 430.0
+array 430.0
+branch 303.0
+branch 299.0
+branch 299.0
+branch 300.0
+branch 299.0
+
+After 88 and 94
+
+array 383.0
+array 378.0
+array 379.0
+array 379.0
+array 378.0
+branch 290.0
+branch 287.0
+branch 287.0
+branch 286.0
+branch 287.0
+empty 1039.0
+add 2373.0
+assign 2143.0
+array 382.0
+call 414.0
+branch 291.0
+trig 544.0
+cache 67.0
+lookup 714.0
+constant 616.0

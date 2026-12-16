@@ -90,6 +90,10 @@ Performance improvement from clean 36690a5. Five evaluations of SQRT(144)+2^5+AB
 
 Resource improvement from 734c5fb. LEN("AB"), ASC("A") and INSTR("AB","B") caused three floating conversions. The original combined probe in test/host/control_checks.cpp failed with floatingFormats=3 and cacheProbes=15. Integer formatting now handles all three. VAL keeps double precision. The isolated zero-format assertion, full host suite and esp32dev build passed. The [COM15 retest](test/reliability/after88.txt) recovered the full 308356-byte baseline after combined stress. Printing 5000000000 still triggers first-use floating formatter storage. The earlier eight-byte discrepancy between allocation sequences was not individually traced.
 
+## 94 · Prepared expression lookup
+
+Performance improvement from 1550e21. The initial combined test on 734c5fb recorded 15 cache comparisons for five operand evaluations in B(1)=I, A=B(1) and IF A>0 THEN X=A+1. Per-operand slot hints now verify the full expression before reuse. test/host/control_checks.cpp checks the five-comparison bound and forced recycling of all slots while the loop is active. Host suite, 13032 differential cases and esp32dev build passed. COM15 median times over five runs improved from 430 to 379 ms for the array and 299 to 287 ms for IF. See [results](test/stress/results-94.txt).
+
 ## New entry template
 
 - ID and classification

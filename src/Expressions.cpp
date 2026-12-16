@@ -476,6 +476,24 @@ static void unlinkExpression(int idx) {
   if (*link) *link = links[idx];
 }
 
+static double evaluateSlot(int idx, bool isRad) {
+  // Older entries sharing this slot still have their complete postfix text.
+  const int slot = idx % MAX_COMPILED_EXPR;
+  CompiledExpr& ce = compiledExprs[slot];
+  if (compiledOwner[slot] != idx || !ce.compiled)
+    return calculator.evaluatePostfix(exprCache[idx].postfix, isRad);
+  if (!ce.constant) return evaluate(&ce, nullptr, isRad);
+  double& result = ce.literals[MAX_POSTFIX_TOKENS / 2 - 1];
+  if (ce.resultReady && ce.resultRadians == isRad) return result;
+  const double value = evaluate(&ce, nullptr, isRad);
+  if (!runtimeFailed) {
+    result = value;
+    ce.resultRadians = isRad;
+    ce.resultReady = true;
+  }
+  return value;
+}
+
 // Cache the full postfix text even if the compiled instruction buffer is too small.
 static double evaluateNumeric(const String& expr, bool isRad) {
   // The same loop may run again without inserting its expressions.
@@ -520,27 +538,24 @@ static double evaluateNumeric(const String& expr, bool isRad) {
     previousHit = lastHit;
     lastHit = idx;
   }
-  // Older entries sharing this slot still have their complete postfix text.
-  const int slot = idx % MAX_COMPILED_EXPR;
-  CompiledExpr& ce = compiledExprs[slot];
-  if (compiledOwner[slot] != idx || !ce.compiled)
-    return calculator.evaluatePostfix(exprCache[idx].postfix, isRad);
-  if (!ce.constant) return evaluate(&ce, nullptr, isRad);
-  double& result = ce.literals[MAX_POSTFIX_TOKENS / 2 - 1];
-  if (ce.resultReady && ce.resultRadians == isRad) return result;
-  const double value = evaluate(&ce, nullptr, isRad);
-  if (!runtimeFailed) {
-    result = value;
-    ce.resultRadians = isRad;
-    ce.resultReady = true;
-  }
-  return value;
+  return evaluateSlot(idx, isRad);
 }
 
 // Fast expression evaluation (uses compiled if available)
 double evalExprFast(const String& expr, bool isRad) {
   if (runtimeFailed) return NAN;
   return evaluateNumeric(expr, isRad);
+}
+
+// A prepared instruction can outlive its cached expression. Verify the key
+// after FIFO eviction or NEW before using either compiled or postfix code.
+double evalPrepared(const String& expr, int8_t& hint) {
+  if (runtimeFailed) return NAN;
+  if (hint >= 0 && hint < exprCacheCount && matches(hint, expr))
+    return evaluateSlot(hint, isRadiansMode);
+  const double value = evaluateNumeric(expr, isRadiansMode);
+  hint = !runtimeFailed && lastHit >= 0 && matches(lastHit, expr) ? lastHit : -1;
+  return value;
 }
 
 void clearExprCache() {

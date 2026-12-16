@@ -16,6 +16,8 @@ struct Entry {
   int line;
   int target;
   Op op;
+  int8_t operandHint;
+  int8_t argumentHint;
 };
 Entry entries[capacity];
 
@@ -31,6 +33,7 @@ void remember(const String& line, Op op, const String& operand, int target,
     entry.argument = *argument;
     if (entry.argument != *argument) return;
   }
+  entry.operandHint = entry.argumentHint = -1;
   entry.line = pc;
   entry.target = target;
   entry.op = op;
@@ -80,7 +83,7 @@ void rememberCall(const String& line, int destination) {
 }
 
 bool executePreparedLine() {
-  const Entry& entry = entries[pc % capacity];
+  Entry& entry = entries[pc % capacity];
   if (entry.op == Op::Empty || entry.line != pc) return false;
   afterStatement = {pc, -1, static_cast<int>(programLines[pc].length()), false};
   if (entry.op == Op::Next) {
@@ -93,12 +96,12 @@ bool executePreparedLine() {
     if (!validVariableIndex(entry.target)) return false;
     int subscript = 0;
     if (entry.op == Op::GuardedAssign) {
-      if (evalExprFast(entry.argument, isRadiansMode) == 0 || runtimeFailed) return true;
+      if (evalPrepared(entry.argument, entry.argumentHint) == 0 || runtimeFailed) return true;
     } else if (entry.op == Op::StoreArray) {
-      subscript = arrayIndex(evalExprFast(entry.argument, isRadiansMode));
+      subscript = arrayIndex(evalPrepared(entry.argument, entry.argumentHint));
       if (runtimeFailed) return true;
     }
-    const double value = evalExprFast(entry.operand, isRadiansMode);
+    const double value = evalPrepared(entry.operand, entry.operandHint);
     if (runtimeFailed) return true;
     Variable& target = variables[entry.target];
     if (entry.op != Op::StoreArray) {

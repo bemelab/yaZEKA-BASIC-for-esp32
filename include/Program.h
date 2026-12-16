@@ -45,6 +45,7 @@ struct CallFrame {
   Continuation resume;
   int8_t forTop;
   int8_t whileTop;
+  int8_t doTop;
 };
 extern CallFrame gosubStack[MAX_GOSUB_DEPTH];
 extern int gosubStackPtr;
@@ -58,6 +59,7 @@ int parseLineNumber(const String& text);
 int findLineIndex(int lineNum);
 void storeLine(String line, bool echo = false);
 void releaseText(String& text);
+void clearRuntime();
 void newProgram();
 void listProgram();
 void startProgram();

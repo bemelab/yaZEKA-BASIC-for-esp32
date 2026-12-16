@@ -114,6 +114,10 @@ At 6a98ac5 the injected 21-byte postfix reserve failure was ignored and X=123456
 
 At bc455d9 line 501 failed the extended capacity check. Compile statement opcodes and branch offsets on edit and allocate pages on demand. Host program_checks covers 1000 lines and rejection of line 1001. verify.cmd and 13032 differential runs passed. No board upload. Operand parsing still uses source text.
 
+## 100–104, 112–115 · Program commands and storage
+
+New behavior after 3a12fa7. See docs/USER_GUIDE.md for syntax. test/host/language.cpp covers storage rollback, range editing, renumbered branches, data types, indexed transfers, DO depth, function parameters and STOP continuations. It also runs test progs/programs/language120.bas after renumbering. Host checks and esp32dev compilation passed. The differential runner matched 60fe795 in 13032 cases. NVS uses a host substitute in tests. No hardware upload.
+
 ## New entry template
 
 - ID and classification

@@ -153,5 +153,7 @@ int main() {
   stackChecks();
   stressChecks();
   review4Checks();
+  extern void languageChecks();
+  languageChecks();
   return failed ? 1 : 0;
 }

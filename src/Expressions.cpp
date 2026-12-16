@@ -1,6 +1,7 @@
 #include <cmath>
 #include "Program.h"
 #include "Arrays.h"
+#include "Language.h"
 #include "Expressions.h"
 #include "Calculator.h"
 #include "BasicConfig.h"
@@ -27,7 +28,7 @@ enum PostfixTokenType : uint8_t {
   PT_SINH, PT_COSH, PT_TANH, PT_ASINH, PT_ACOSH, PT_ATANH,
   PT_LN, PT_LOG, PT_LOG2, PT_EXP, PT_SQRT, PT_SQR,
   PT_ABS, PT_FLOOR, PT_CEIL, PT_ROUND, PT_INT, PT_FIX, PT_FRAC,
-  PT_SGN, PT_NOT, PT_RND, PT_FACT, PT_MILLIS,
+  PT_SGN, PT_NOT, PT_RND, PT_FACT, PT_MILLIS, PT_FRE,
   PT_RAD_CONV, PT_DEG_CONV,  // Conversions
   // Two-argument functions
   PT_MIN, PT_MAX, PT_HYPOT, PT_ATAN2, PT_ATAN2D, PT_POW_FUNC,
@@ -120,6 +121,7 @@ uint8_t funcNameToToken(const String& name) {
   if (name == "NOT") return PT_NOT;
   if (name == "RND") return PT_RND;
   if (name == "FACT") return PT_FACT;
+  if (name == "FRE") return PT_FRE;
   if (name == "MILLIS") return PT_MILLIS;
   if (name == "MIN") return PT_MIN;
   if (name == "MAX") return PT_MAX;
@@ -222,7 +224,7 @@ static void compilePostfix(const String& postfix, CompiledExpr& ce) {
     if (runtimeFailed) return;
     switch (token.type) {
       case PT_VAR: case PT_GET1: case PT_GET2: case PT_GET3:
-      case PT_RND: case PT_MILLIS:
+      case PT_RND: case PT_FRE: case PT_MILLIS:
       case PT_LEN: case PT_ASC: case PT_VAL: case PT_INSTR:
         ce.constant = false;
         break;
@@ -305,7 +307,8 @@ static void pushStringCall(const String& postfix, int& cursor) {
   cursor = open;
   const int outerBase = evalBase;
   evalBase = evalStackPtr;
-  const double result = numericStringCall(name, postfix, cursor);
+  const double result = definedFunction(name) ? invokeFunction(name,postfix,cursor) :
+      numericStringCall(name, postfix, cursor);
   evalStackPtr = evalBase;
   evalBase = outerBase;
   if (runtimeFailed) return;
@@ -427,6 +430,7 @@ static double VM_HOT evaluate(const CompiledExpr* compiled, const String* postfi
       case PT_SGN: v1 = epop(); epush(v1 > 0 ? 1 : (v1 < 0 ? -1 : 0)); break;
       case PT_NOT: v1 = epop(); epush(v1 == 0 ? 1 : 0); break;
       case PT_RND: v1 = epop(); epush((double)random(10000) / 10000.0 * v1); break;
+      case PT_FRE: epop(); epush(freeBytes()); break;
       case PT_MILLIS: epop(); epush((double)millis()); break;
       case PT_FACT: {
         int n = roundToInt(trunc(epop()));

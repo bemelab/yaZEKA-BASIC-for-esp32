@@ -2,6 +2,7 @@
 #include <math.h>
 #include <cmath>
 #include <stdint.h>
+#include "Language.h"
 #include "Execution.h"
 #include "Program.h"
 #include "Commands.h"
@@ -31,7 +32,7 @@ static void jumpToLine(const String& target, const String* call = nullptr) {
 void callSubroutine(int destination) {
   if (!checkStackSpace(gosubStackPtr, MAX_GOSUB_DEPTH, "GOSUB")) return;
   gosubStack[++gosubStackPtr] = {afterStatement, static_cast<int8_t>(forLoopStackPtr),
-                                 static_cast<int8_t>(whileLoopStackPtr)};
+                                 static_cast<int8_t>(whileLoopStackPtr), doTop};
   pc = destination;
   jumped = true;
 }
@@ -44,6 +45,7 @@ void returnFromSubroutine() {
   const CallFrame& call = gosubStack[gosubStackPtr--];
   forLoopStackPtr = call.forTop;
   whileLoopStackPtr = call.whileTop;
+  doTop = call.doTop;
   resumeAt(call.resume);
 }
 
@@ -79,6 +81,17 @@ void dispatch(const Instruction& ins, String line) {
   }
 
   switch (cmd) {
+    case CMD_STOP:
+    case CMD_ON:
+    case CMD_DO:
+    case CMD_LOOP:
+    case CMD_UNTIL:
+    case CMD_DATA:
+    case CMD_READ:
+    case CMD_RESTORE:
+    case CMD_DEF:
+      extendedStatement(ins,args);
+      return;
     case CMD_REM:
       // Comment - do nothing
       break;

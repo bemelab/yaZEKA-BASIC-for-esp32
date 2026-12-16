@@ -1,6 +1,6 @@
 # yaZEKA BASIC User Guide
 
-ESP32 · v1.19 · 920652f
+ESP32 · v1.20 · development build
 [BASIC example files](examples/README.md)
 
 
@@ -76,7 +76,7 @@ A positive line number followed by a space stores code. An unnumbered command ru
 | Command | Usage |
 |---|---|
 | `HELP` | Show the built-in summary of the language. |
-| `LIST` | Print stored lines in ascending order. |
+| `LIST [range]` | Print stored lines in ascending order. See [editing and storage](#extensions). |
 | `RUN` | Start at the first line. Reset control stacks. Existing variable values and arrays survive until reassigned or cleared. |
 | `BREAK` | Stop execution or cancel INPUT. Enter BREAK alone. Execution cannot be resumed at the interrupted line. |
 | `NEW` | Clear the program, data and caches. Use BREAK first if running. Angle mode and display precision persist. |
@@ -497,7 +497,7 @@ The count must be 10000. Record the end time before printing. Serial output insi
 
 | Resource | Usage |
 |---|---|
-| `500` | Maximum stored lines. Use positive line numbers up to 2147483647. Leave gaps for editing. |
+| `1000` | Maximum stored lines, subject to free heap. Use positive line numbers up to 2147483647. Leave gaps for editing. |
 | `512` | Maximum serial input bytes per physical line, including the line number and pasted separators. |
 | `100` | Variable slots shared by numeric variables, strings, arrays and counters. A variable name may have eight characters plus $. |
 | `3` | Maximum numeric array rank. Data alone needs 8 bytes per cell. Available contiguous memory limits actual size. |
@@ -526,15 +526,42 @@ The count must be 10000. Record the end time before printing. Serial output insi
 
 | Context | Usage |
 |---|---|
-| `Console` | HELP, LIST, RUN, BREAK, NEW, HEAP (ESP32). |
+| `Console` | HELP, LIST, RUN, BREAK, NEW, HEAP (ESP32), FRE, VARS, CLEAR, CONT, DELETE, RENUM, SAVE, LOAD. |
 | `Both` | LET, PRINT, DIM, RAD, DEG, PREC, RANDOMIZE. Plain assignments also work. |
-| `Program` | REM, INPUT, IF … THEN … ELSE, GOTO, GOSUB, RETURN, FOR … TO … STEP, NEXT, WHILE, WEND, END. |
+| `Program` | REM, INPUT, IF … THEN … ELSE, GOTO, GOSUB, RETURN, FOR … TO … STEP, NEXT, WHILE, WEND, END, STOP, ON, DO, LOOP, UNTIL, DEF FN, DATA, READ, RESTORE. |
 
 ### Copy a program to the computer
 
 Stop a running program with BREAK. Enter LIST. Copy only the numbered lines into a plain text file with a .bas extension. To restore it, check the current listing, enter NEW if it can be cleared, and send the lines back in order. Wait for Ready. between lines. Verify with LIST before RUN.
 
-> This version does not implement SAVE, LOAD, DATA, READ, RESTORE, DO, LOOP or GPIO commands. The console HELP list is shorter than the full function list.
+<a id="extensions"></a>
+
+### Editing and storage in v1.20
+
+Use the console while idle. Back up the program before making changes.
+
+| Command | Behavior |
+|---|---|
+| `LIST 20-60` | Include both endpoints. Also accepts `20`, `-60`, `20-` or no range for all lines. |
+| `DELETE 20-60` | Remove a line or range. A range is required. |
+| `RENUM 100,5` | Start at 100 and advance by 5. Defaults to 10,10. Updates literal GOTO, GOSUB, ON, RESTORE and numeric THEN/ELSE targets. Undefined targets, overflow or insufficient staging space cancel the edit. |
+| `VARS` | Display scalars and array bounds. |
+| `CLEAR` | Clear variables, arrays, functions, DATA position and execution state. Keep program lines. |
+| `FRE` or `PRINT FRE()` | Free heap in bytes on ESP32. Host tests return zero. |
+| `SAVE DEMO` | Write the listing to an ESP32 NVS slot. Reusing a name overwrites the slot. |
+| `LOAD DEMO` | Validate and compile the saved listing before replacing the current one. Success clears variables. |
+
+Names use 1–15 letters, digits or underscores, ignore case and may be quoted. The default is MAIN. Each slot holds up to 8192 bytes including an 8-byte header and 6 bytes per line plus source text. Available NVS space can reduce capacity. LOAD and RENUM temporarily need room for both listings. NEW leaves saved slots intact. SAVE stores source only. Keep a computer backup. The host emulates storage until process exit.
+
+### Control flow and data in v1.20
+
+- `STOP` pauses a program. Enter `CONT` to resume at the following statement with the same loop and call frames. BREAK, RUN, CLEAR, NEW, successful LOAD or editing the listing cancels the pause.
+- `ON K GOTO 100,200` selects line 100 for 1 or 200 for 2. An integer outside the list falls through. Fractions are errors. `ON K GOSUB 100,200` returns to the next statement.
+- `DO WHILE A<5` or `DO UNTIL A=5` checks before the body. Close with `LOOP`. For at least one iteration use `DO` and close with `LOOP UNTIL A=5`, `UNTIL A=5` or `LOOP WHILE A<5`. A bare DO and LOOP repeats indefinitely. Up to 32 DO frames can be active.
+- `DATA 3,"A,B"` supplies constants in listing order. `READ N,T$` consumes them into scalars. Quote text fields. A type mismatch or exhaustion stops execution. Earlier assignments remain. `RESTORE` rewinds and `RESTORE 140` starts the search at existing line 140. RUN rewinds automatically.
+- `DEF FNSQ(X)=X*X` defines a single-argument numeric function when executed. Use `PRINT FNSQ(3)`. The full name starts with FN and fits eight characters. Up to 16 definitions and three nested calls are supported. Recursion is rejected. The parameter uses a numeric scalar slot and its previous value is restored after the call.
+
+Try [language120.bas](../test%20progs/programs/language120.bas). RUN prints the label and 14, then stops. CONT prints 3. Use LIST before and after RENUM to inspect the updated references.
 
 ### Common diagnostics
 

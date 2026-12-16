@@ -1,3 +1,4 @@
+#include "Language.h"
 #include "Execution.h"
 #include "Program.h"
 #include "Commands.h"
@@ -59,73 +60,59 @@ int statementEnd(const String& text, int start, int limit) {
   return limit;
 }
 
-// Scan without executing the skipped body or pushing a loop frame. Keep pc
-// on the opener until a valid matching NEXT has been found.
-static bool balancedBranch(const String& line, int start, int limit, bool counted) {
+// Walk instructions without executing either arm of a skipped conditional.
+static bool closes(uint8_t op, uint8_t opener) {
+  if (opener == CMD_DO) return op == CMD_LOOP || op == CMD_UNTIL;
+  return op == (opener == CMD_FOR ? CMD_NEXT : CMD_WEND);
+}
+
+static bool balancedBranch(const SourceLine& line, int start, int limit, uint8_t opener) {
   int depth = 0;
-  while (start < limit) {
-    const int end = statementEnd(line, start, limit);
-    String statement = line.substring(start, end);
-    statement.trim();
-    int space = statement.indexOf(' ');
-    String cmd = space < 0 ? statement : statement.substring(0, space);
-    cmd.toUpperCase();
-    if (cmd == (counted ? "FOR" : "WHILE")) ++depth;
-    if (cmd == (counted ? "NEXT" : "WEND") && --depth < 0) return false;
-    start = end + 1;
+  for (int i = 0; i < line.count; ++i) {
+    const auto& cmd = line.code[i];
+    if (cmd.start < start || cmd.start >= limit) continue;
+    if (cmd.op == opener) ++depth;
+    if (closes(cmd.op,opener) && --depth < 0) return false;
   }
   return depth == 0;
 }
 
-void skipLoop(const String* counter) {
-  // A null counter selects WHILE. Only FOR needs nested counter names.
+void skipLoop(const String* counter, bool doLoop) {
+  const uint8_t opener = counter ? CMD_FOR : (doLoop ? CMD_DO : CMD_WHILE);
   String names[MAX_LOOP_DEPTH];
   const Continuation body = afterStatement;
   int depth = 0;
   for (int row = body.line; row < programSize; ++row) {
     const bool sameLine = row == body.line;
     if (sameLine && body.offset < 0) continue;
-    String line = programLines[row];
-    stripComments(line);
-    int start = sameLine ? body.offset : 0;
-    const int limit = sameLine ? body.end : (int)line.length();
-    while (start < limit) {
-      const int statementStart = start;
-      const int end = statementEnd(line, start, limit);
-      String stmt = line.substring(start, end);
-      stmt.trim();
-      start = end + 1;
-      if (!stmt.length()) continue;
-      int space = stmt.indexOf(' ');
-      String command = space < 0 ? stmt : stmt.substring(0, space);
-      command.toUpperCase();
-      // An unselected IF owns the remainder of its line.
-      if (command == "IF") {
-        // Never evaluate a condition while skipping. Both alternatives must
-        // leave the enclosing loop depth unchanged.
-        const String tail = line.substring(0, limit);
-        const int thenPos = findKeyword(tail, "THEN", statementStart);
-        const int alt = thenPos < 0 ? -1 : findKeyword(tail, "ELSE", thenPos + 4);
-        if (thenPos < 0 ||
-            !balancedBranch(tail, thenPos + 4, alt < 0 ? limit : alt, counter != nullptr) ||
-            (alt >= 0 && !balancedBranch(tail, alt + 4, limit, counter != nullptr))) {
+    const auto& line = listing[row];
+    const int limit = sameLine ? body.end : line.length;
+    for (int i = 0; i < line.count; ++i) {
+      const auto& cmd = line.code[i];
+      if (sameLine && cmd.start < body.offset) continue;
+      if (cmd.start >= limit) break;
+      const int start = cmd.end+1;
+      if (cmd.op == CMD_IF) {
+        if (!cmd.thenAt ||
+            !balancedBranch(line,cmd.thenAt+4,cmd.elseAt ? cmd.elseAt : limit,opener) ||
+            (cmd.elseAt && !balancedBranch(line,cmd.elseAt+4,limit,opener))) {
           runtimeError("Ambiguous loop in skipped IF");
           return;
         }
         break;
       }
-      if (command == (counter ? "FOR" : "WHILE")) {
+      if (cmd.op == opener) {
         if (counter) {
           if (depth >= MAX_LOOP_DEPTH - 1) {
             runtimeError("FOR nesting limit exceeded");
             return;
           }
-          int eq = stmt.indexOf('=');
-          if (space < 0 || eq <= space) {
+          int eq = line.text.indexOf('=',cmd.argument);
+          if (eq < cmd.argument || eq >= cmd.end) {
             runtimeError("Incomplete FOR statement");
             return;
           }
-          names[depth] = stmt.substring(space + 1, eq);
+          names[depth] = line.text.substring(cmd.argument,eq);
           names[depth].trim();
           if (!isValidVarName(names[depth]) || names[depth].endsWith("$")) {
             runtimeError("Invalid FOR variable");
@@ -135,10 +122,10 @@ void skipLoop(const String* counter) {
         ++depth;
         continue;
       }
-      if (command != (counter ? "NEXT" : "WEND")) continue;
-      String name = space < 0 ? String() : stmt.substring(space + 1);
+      if (!closes(cmd.op,opener)) continue;
+      String name = line.text.substring(cmd.argument,cmd.end);
       name.trim();
-      if (!counter && name.length()) {
+      if (!counter && !doLoop && name.length()) {
         runtimeError("Unexpected command argument");
         return;
       }
@@ -154,7 +141,7 @@ void skipLoop(const String* counter) {
       return;
     }
   }
-  runtimeError(counter ? "FOR without NEXT" : "WHILE without WEND");
+  runtimeError(doLoop ? "DO without LOOP" : counter ? "FOR without NEXT" : "WHILE without WEND");
 }
 
 void executeNextBasicLine() {
@@ -172,6 +159,9 @@ void executeNextBasicLine() {
       pc = whileLoopStack[whileLoopStackPtr].condition.line;
       runtimeError("WHILE without WEND");
       whileLoopStackPtr = -1;
+    } else if (doTop >= 0) {
+      pc = doStack[doTop].line;
+      runtimeError("DO without LOOP");
     } else {
       programState = IDLE;
     }

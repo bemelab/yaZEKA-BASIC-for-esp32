@@ -4,7 +4,7 @@
 
 void executeNextBasicLine();
 void executeAssignment(const String& line, bool echo);
-void skipLoop(const String* counter);
+void skipLoop(const String* counter, bool doLoop = false);
 void executeRandomize(const String& args);
 void clearPreparedLines();
 bool executePreparedLine();

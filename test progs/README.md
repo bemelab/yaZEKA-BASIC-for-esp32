@@ -1,6 +1,6 @@
 # yaZEKA BASIC test programs
 
-This snapshot contains 141 BASIC listings. Nine speed tests and three reliability tests were added after the initial snapshot. The 36 files from revision eb1c085 are byte-for-byte copies. The remaining listings were extracted from review probes and ESP32 serial sessions. Automated tests still use [the original test directory](../test/).
+The original snapshot contains 141 BASIC listings. [Version 1.20 language test](programs/language120.bas) adds a combined control flow, function and DATA example. Run it with RUN followed by CONT. Nine speed tests and three reliability tests were added after the initial snapshot. The 36 files from revision eb1c085 are byte-for-byte copies. The remaining listings were extracted from review probes and ESP32 serial sessions. Automated tests still use [the original test directory](../test/).
 
 Back up the current BASIC program before using NEW. Load one listing at a time and type RUN. Some tests deliberately trigger errors, exhaust memory or wait for input. The depth limit is 32, so levels 33 and 34 should report overflow. For domains.bas, select the case with T before running.
 

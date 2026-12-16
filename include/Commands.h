@@ -25,6 +25,16 @@
 #define CMD_RETURN    17
 #define CMD_LET       18
 
+#define CMD_STOP 19
+#define CMD_ON 20
+#define CMD_DO 21
+#define CMD_LOOP 22
+#define CMD_UNTIL 23
+#define CMD_DATA 24
+#define CMD_READ 25
+#define CMD_RESTORE 26
+#define CMD_DEF 27
+
 uint8_t lookupCommand(const String& cmd);
 
 // Find a complete keyword outside quoted text and nested expressions.

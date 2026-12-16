@@ -1,5 +1,6 @@
 #include "StringFunctions.h"
 #include <cstdio>
+#include "Language.h"
 #include "Calculator.h"
 #include "BasicConfig.h"
 #include "Program.h"
@@ -107,8 +108,9 @@ String Calculator::toPostfix(String input, bool* dynamic) {
         if (!needValue) return invalid();
         bool call = input.charAt(i) == '(';
         if (name == "PI" || name == "E") emit(name, name.length());
+        else if (name == "FRE" && !call) emit("0 FRE", 5);
         else if (name == "MILLIS" && !call) emit("0 MILLIS", 8);
-        else if (call && (name == "LEN" || name == "ASC" || name == "VAL" || name == "INSTR")) {
+        else if (call && (definedFunction(name) || name == "LEN" || name == "ASC" || name == "VAL" || name == "INSTR")) {
           // Stream the whole call as one operand. Do not evaluate its arguments
           // until the VM reaches it, even when they contain nested calls.
           if (dynamic) *dynamic = true;
@@ -153,8 +155,9 @@ String Calculator::toPostfix(String input, bool* dynamic) {
         --top;
         int count = args[--depth];
         String fn = top ? ops[top-1] : String();
+        if (!needValue && fn == "FRE") return invalid();
         if (needValue) {
-          if (fn != "MILLIS" || count != 1) return invalid();
+          if ((fn != "MILLIS" && fn != "FRE") || count != 1) return invalid();
           emit("0", 1);
         }
         if (fn.startsWith("ARRAY_")) {
@@ -218,7 +221,7 @@ bool Calculator::isFunc(const String& t) {
                      "SINH", "COSH", "TANH", "ASINH", "ACOSH", "ATANH", "LN", "LOG", "EXP",
                      "SQRT", "SQR", "RAD", "DEG", "ABS", "FLOOR", "CEIL", "ROUND",
                      "RND", "INT", "SGN", "MIN", "MAX", "NOT", "ATN", "FIX", "FRAC",
-                     "FACT", "HYPOT", "ATAN2", "ATAN2D", "LOG2", "POW", "MILLIS",
+                     "FACT", "HYPOT", "ATAN2", "ATAN2D", "LOG2", "POW", "MILLIS", "FRE",
                      "LEN", "ASC", "VAL", "INSTR"};
   for (const char* i : f) {
     if (t.equalsIgnoreCase(i)) return true;

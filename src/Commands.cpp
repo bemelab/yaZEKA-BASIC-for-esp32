@@ -7,6 +7,15 @@ uint8_t lookupCommand(const String& cmd) {
   if (len == 0) return CMD_UNKNOWN;
   char c = cmd.charAt(0);
 
+  if (c == 'S' && cmd == "STOP") return CMD_STOP;
+  if (c == 'O' && cmd == "ON") return CMD_ON;
+  if (c == 'D' && cmd == "DO") return CMD_DO;
+  if (c == 'L' && cmd == "LOOP") return CMD_LOOP;
+  if (c == 'U' && cmd == "UNTIL") return CMD_UNTIL;
+  if (c == 'D' && cmd == "DATA") return CMD_DATA;
+  if (c == 'R' && cmd == "READ") return CMD_READ;
+  if (c == 'R' && cmd == "RESTORE") return CMD_RESTORE;
+  if (c == 'D' && cmd == "DEF") return CMD_DEF;
   switch (c) {
     case 'R':
       if (len == 3 && cmd == "REM") return CMD_REM;

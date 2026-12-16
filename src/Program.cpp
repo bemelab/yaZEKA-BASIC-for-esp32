@@ -1,3 +1,4 @@
+#include "Language.h"
 #include "Execution.h"
 #include "Program.h"
 #include <limits.h>
@@ -89,6 +90,7 @@ void storeLine(String line, bool echo) {
   const bool deleting = !length;
   if (deleting && findLineIndex(lineNum) < 0) return;
   if (!listing.put(lineNum,std::move(code))) return;
+  resetLanguage();
   if (echo) {
     if (deleting) {
       Serial.print(lineNum);
@@ -113,6 +115,7 @@ void resumeAt(Continuation position) {
 }
 
 static void resetExecution() {
+  resetLanguage();
   pendingInput = {};
   resumePosition = {};
   afterStatement = {};
@@ -132,13 +135,17 @@ void releaseText(String& text) {
 #endif
 }
 
-void newProgram() {
+void clearRuntime() {
   clearPreparedLines();
   runtimeFailed = false;
-  listing.reset();
   clearVariables();
   resetExecution();
   clearExprCache();
+}
+
+void newProgram() {
+  listing.reset();
+  clearRuntime();
   Serial.println("OK");
 }
 

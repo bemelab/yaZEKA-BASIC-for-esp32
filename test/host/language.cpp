@@ -1,0 +1,146 @@
+#include "Language.h"
+#include "Console.h"
+#include "Variables.h"
+#include "Execution.h"
+#include <cassert>
+#include <sstream>
+#include <fstream>
+
+static void finish() {
+  for (int n = 0; programState == RUNNING && n < 500; ++n) executeNextBasicLine();
+  assert(programState == IDLE);
+}
+
+static void runListing() {
+  startProgram();
+  finish();
+}
+
+void languageChecks() {
+  newProgram();
+  storeLine("10 X=99:DEF FNSQ(X)=X*X");
+  storeLine("20 READ A,B$:RESTORE 80:READ C");
+  storeLine("30 DO:A=A+1:LOOP UNTIL A=4");
+  storeLine("40 ON C GOSUB 70,90:STOP:Y=FNSQ(A)+1");
+  storeLine("50 IF Y=26 THEN 100 ELSE 70");
+  storeLine("70 END");
+  storeLine("75 DATA 2,\"A,B\"");
+  storeLine("80 DATA 2");
+  storeLine("90 A=A+1:RETURN");
+  storeLine("100 Z=FRE():DONE=1 ' GOTO 70");
+  processInput("SAVE \"demo\"");
+  assert(!runtimeFailed);
+  processInput("RENUM 100,5");
+  assert(!runtimeFailed && programLines[1] == "READ A,B$:RESTORE 135:READ C");
+  assert(programLines[3] == "ON C GOSUB 125,140:STOP:Y=FNSQ(A)+1");
+  assert(programLines[4] == "IF Y=26 THEN 145 ELSE 125");
+  assert(programLines[9].endsWith("GOTO 70"));
+  runListing();
+  assert(paused && !runtimeFailed && getVariableValue("A")==5 && getStringValue("B$")=="A,B");
+  processInput("CONT");
+  finish();
+  assert(!runtimeFailed && !paused && getVariableValue("DONE")==1 && getVariableValue("X")==99);
+  std::ostringstream output;
+  auto old = std::cout.rdbuf(output.rdbuf());
+  processInput("LIST 125-130");
+  processInput("VARS");
+  std::cout.rdbuf(old);
+  assert(output.str().find("125 END")!=std::string::npos && output.str().find("135 DATA")==std::string::npos);
+  assert(output.str().find("B$ = A,B")!=std::string::npos);
+  processInput("CLEAR");
+  assert(findVariable("A")<0 && programSize==10);
+  processInput("DELETE 125-");
+  assert(programSize==5);
+  processInput("RENUM");
+  assert(runtimeFailed && lineNumbers[0]==100);
+  processInput("LOAD missing");
+  assert(runtimeFailed && programSize==5);
+  processInput("LOAD DEMO");
+  assert(!runtimeFailed && programSize==10 && lineNumbers[0]==10);
+  runListing();
+  assert(paused);
+  processInput("70 END");
+  processInput("CONT");
+  assert(runtimeFailed && !paused);
+  newProgram();
+  storeLine("10 A=0:DO:A=A+1:UNTIL A=3:ON 1 GOTO 30");
+  storeLine("20 END");
+  storeLine("30 ON 0 GOTO 20:A=A+1");
+  runListing();
+  assert(!runtimeFailed && getVariableValue("A")==4);
+  newProgram();
+  storeLine("10 A=0:DO WHILE A<3:A=A+1:LOOP");
+  storeLine("20 DO UNTIL A=3:DO:A=99:LOOP:LOOP:B=A");
+  runListing();
+  assert(!runtimeFailed && getVariableValue("B")==3);
+  newProgram();
+  storeLine("10 IF 1 THEN STOP:A=8 ELSE A=99");
+  runListing();
+  assert(paused);
+  processInput("CONT");
+  finish();
+  assert(!runtimeFailed && getVariableValue("A")==8);
+  processInput("SAVE");
+  processInput("10 END");
+  failReserveLength = 28;
+  processInput("LOAD");
+  assert(runtimeFailed && programLines[0]=="END" && getVariableValue("A")==8);
+  failReserveLength = 0;
+  processInput("LOAD");
+  assert(!runtimeFailed && findVariable("A")<0);
+  for (auto bad : {"Y=FRE(1)","READ V","DATA 1:READ V$","ON 1.5 GOTO 10","LOOP","DO",
+                   "DEF FNX(A)=FNX(A):Y=FNX(1)","DO:GOSUB 20:END"}) {
+    newProgram();
+    storeLine(String("10 ")+bad);
+    if (programLines[0].indexOf("GOSUB")>=0) storeLine("20 LOOP");
+    runListing();
+    assert(runtimeFailed);
+  }
+  newProgram();
+  for (int i=1;i<=32;++i) storeLine(String(i)+" DO");
+  for (int i=34;i<=65;++i) storeLine(String(i)+" LOOP UNTIL 1");
+  runListing();
+  assert(!runtimeFailed && doTop==-1);
+  storeLine("33 DO");
+  runListing();
+  assert(runtimeFailed);
+  newProgram();
+  std::ifstream sample("test progs/programs/language120.bas");
+  assert(sample);
+  std::string line;
+  while (std::getline(sample,line)) storeLine(line);
+  processInput("RENUM 100,10");
+  assert(!runtimeFailed);
+  output.str("");
+  old = std::cout.rdbuf(output.rdbuf());
+  runListing();
+  assert(paused && getVariableValue("S")==14);
+  processInput("CONT");
+  finish();
+  std::cout.rdbuf(old);
+  assert(!runtimeFailed && getVariableValue("N")==3);
+  assert(output.str().find("Sum of squares")!=std::string::npos);
+  assert(output.str().find("Stopped\n3")!=std::string::npos);
+  newProgram();
+  storeLine("10 X=42:DEF FNADD(X)=X+1:Y=2*FNADD(FNADD(3))");
+  runListing();
+  assert(!runtimeFailed && getVariableValue("X")==42 && getVariableValue("Y")==10);
+  newProgram();
+  storeLine("10 GOTO 30");
+  storeLine("20 END");
+  storeLine("30 GOSUB 20");
+  processInput("RENUM 2147483647,1");
+  assert(runtimeFailed && lineNumbers[0]==10);
+  processInput("RENUM 1,1");
+  assert(!runtimeFailed && programLines[0]=="GOTO 3" && programLines[2]=="GOSUB 2");
+  processInput("SAVE ../invalid");
+  assert(runtimeFailed);
+  newProgram();
+  for (int i=1; i<=800; ++i) storeLine(String(i)+" REM test");
+  processInput("SAVE");
+  assert(runtimeFailed && programSize==800);
+  processInput("LOAD");
+  assert(!runtimeFailed && programSize==1);
+  newProgram();
+  std::cout << "Language checks passed.\n";
+}

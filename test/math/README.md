@@ -12,7 +12,7 @@
 
 ## Coverage
 
-The generator compares its cases with the names in Calculator.cpp. All 61 registered functions are exercised, including the four numeric string functions, NOT, RND and MILLIS. Constants, arithmetic, comparisons and logical operators have additional cases. The total counts individual checks, not distinct functions.
+The generator compares its cases with the names in Calculator.cpp. Version 1.20 adds FRE() to the generator for 62 names. The historical board results below cover the earlier 61 functions, including the four numeric string functions, NOT, RND and MILLIS. Constants, arithmetic, comparisons and logical operators have additional cases. The total counts individual checks, not distinct functions.
 
 | BASIC listings | Checks per run | Passed before fixes |
 |---|---:|---:|

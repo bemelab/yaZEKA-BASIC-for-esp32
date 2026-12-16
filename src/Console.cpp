@@ -1,5 +1,6 @@
 #include <cmath>
 #include <cstdio>
+#include "Language.h"
 #include "Execution.h"
 #include "Console.h"
 #include "Program.h"
@@ -82,9 +83,10 @@ void executeImmediate(String line) {
   }
 
   args.trim();
+  if (editorCommand(command,args)) return;
   if (args.length() && (command.equalsIgnoreCase("RAD") || command.equalsIgnoreCase("DEG") ||
                         command.equalsIgnoreCase("NEW") || command.equalsIgnoreCase("BREAK") ||
-                        command.equalsIgnoreCase("RUN") || command.equalsIgnoreCase("LIST") ||
+                        command.equalsIgnoreCase("RUN") ||
                         command.equalsIgnoreCase("HELP") || command.equalsIgnoreCase("HEAP"))) {
     runtimeError("Unexpected command argument");
     return;
@@ -97,8 +99,6 @@ void executeImmediate(String line) {
     printExpressions(args);
   } else if (command.equalsIgnoreCase("RUN")) {
     startProgram();
-  } else if (command.equalsIgnoreCase("LIST")) {
-    listProgram();
   } else if (command.equalsIgnoreCase("NEW")) {
     newProgram();
 #ifdef ARDUINO_ARCH_ESP32
@@ -110,7 +110,9 @@ void executeImmediate(String line) {
 #endif
   } else if (command.equalsIgnoreCase("HELP")) {
     Serial.println("=== yaZEKA BASIC HELP ===");
-    Serial.println("Commands: RUN, LIST, NEW, BREAK, HELP, HEAP");
+    Serial.println("Commands: RUN, LIST, NEW, BREAK, HELP, HEAP, FRE, VARS, CLEAR, CONT");
+    Serial.println("Editor: DELETE, RENUM, SAVE, LOAD");
+    Serial.println("Program: STOP, DATA, READ, RESTORE, ON, DO, LOOP, UNTIL, DEF FN");
     Serial.println("Statements: LET, PRINT, INPUT, GOTO, GOSUB, RETURN");
     Serial.println("Control: IF/THEN/ELSE, FOR/TO/STEP/NEXT, WHILE/WEND");
     Serial.println("Arrays: DIM A(n), DIM B(x,y), DIM C(x,y,z) (inclusive bounds)");
@@ -163,7 +165,7 @@ void processInput(String input) {
     return;
   }
   if (input.equalsIgnoreCase("BREAK")) {
-    if (programState == RUNNING || programState == AWAIT_INPUT) breakProgram();
+    if (programState != IDLE || paused) breakProgram();
     return;
   }
   if (programState == AWAIT_INPUT) {

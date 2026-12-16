@@ -86,6 +86,10 @@ Performance improvement from clean 0df4249. Reading 100 cached literals in inser
 
 Performance improvement from clean 36690a5. Five evaluations of SQRT(144)+2^5+ABS(-3)+COS(0) failed evaluatorRuns == 1 in test/host/math_checks.cpp. Cache successful pure compiled results in spare literal space for the active angle mode. Variables, arrays, string calls, MILLIS, RND and errors remain live. Added two recent lookup positions and placed the evaluation loop and stack helpers in ESP32 instruction RAM after measuring slower array reads. The focused checks, host suite, 13032 differential cases and ESP32 build passed. COM15 constant workload improved from 1759 ms to 620 ms. See [measurements](test/stress/OPTIMIZATIONS.md).
 
+## 88 · Avoid floating-point formatting for integer string results
+
+Resource improvement from 734c5fb. LEN("AB"), ASC("A") and INSTR("AB","B") caused three floating conversions. The original combined probe in test/host/control_checks.cpp failed with floatingFormats=3 and cacheProbes=15. Integer formatting now handles all three. VAL keeps double precision. The isolated zero-format assertion, full host suite and esp32dev build passed. The [COM15 retest](test/reliability/after88.txt) recovered the full 308356-byte baseline after combined stress. Printing 5000000000 still triggers first-use floating formatter storage. The earlier eight-byte discrepancy between allocation sequences was not individually traced.
+
 ## New entry template
 
 - ID and classification

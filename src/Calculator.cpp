@@ -13,6 +13,9 @@
 ExprCache exprCache[MAX_EXPR_CACHE];
 int exprCacheCount = 0;
 Calculator calculator;
+#ifndef ARDUINO
+int floatingFormats = 0;
+#endif
 
 int roundToInt(double v) {
   if (!std::isfinite(v) || v > INT_MAX || v < INT_MIN) {
@@ -95,7 +98,15 @@ String Calculator::toPostfix(String input, bool* dynamic) {
           if (runtimeFailed) return "";
           if (!std::isfinite(value)) return invalid("Invalid numeric string result");
           char literal[32];
-          snprintf(literal, sizeof(literal), "%.17g ", value);
+          if (name == "VAL") {
+#ifndef ARDUINO
+            ++floatingFormats;
+#endif
+            snprintf(literal, sizeof(literal), "%.17g ", value);
+          } else {
+            // LEN, ASC and INSTR return bounded integers.
+            snprintf(literal, sizeof(literal), "%d ", static_cast<int>(value));
+          }
           out += literal;
         }
         else if (isFunc(name)) {

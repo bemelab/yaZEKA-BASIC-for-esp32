@@ -18,6 +18,11 @@ static std::string runCase(std::initializer_list<const char*> lines) {
 }
 
 void controlChecks() {
+  extern int floatingFormats;
+  floatingFormats = 0;
+  assert(runCase({"10 PRINT LEN(\"AB\")", "20 PRINT ASC(\"A\")",
+                  "30 PRINT INSTR(\"AB\",\"B\")"}) == "2.000000\n65.000000\n2.000000\n");
+  assert(floatingFormats == 0);
   newProgram();
   for (auto line : {"10 FOR K=1 TO 3", "20 GOSUB 60", "30 NEXT K", "40 END",
                     "60 RETURN"}) storeLine(line);

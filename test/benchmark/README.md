@@ -1,0 +1,50 @@
+# yaZEKA BASIC 1.21 · interpreter baseline
+
+17 December 2026 · ESP32 firmware reference tag `v1.21-benchmark-base` (0e885d1) · workloads 2384250
+
+## Findings
+
+The Windows x64 MSVC host ran both factorial listings for eight inputs. Each of two passes checked 192 complete results against Python math.factorial, including the profiling runs. The second pass exercised automatic comparison against the first. Neither pass used a serial device.
+
+| Optimized listing | Cold median (µs) | Warm median (µs) | Cold misses | Warm misses |
+|---|---:|---:|---:|---:|
+| 10! | 63.0 | 19.3 | 11 | 0 |
+| 100! | 286.1 | 237.0 | 14 | 0 |
+| 500! | 4571.2 | 4539.5 | 14 | 0 |
+| 1000! | 22830.2 | 22774.8 | 14 | 0 |
+
+For 1000! the second warm median was 23063.2 µs (+1.27%). Run-to-run variation exceeds the first pass cold/warm gap. For 10! the setup cost is substantial. CLEAR also clears variables, so the gap cannot be attributed entirely to expression compilation.
+
+### Where time goes
+
+In the separate warm 1000! profile, each of these [BASIC statements](../../test%20progs/programs/factorial_fast.bas) ran 69,416 times.
+
+| Line | Operation | Share of profiled statement time |
+|---|---|---:|
+| 180 | R(J)=X-C*B | 32.66% |
+| 160 | X=R(J)*M+C | 28.36% |
+| 170 | C=INT(X/B) | 22.14% |
+| 190 | NEXT J | 7.52% |
+
+The three assignments account for 83.16%. Their times include statement dispatch, arithmetic and expression evaluation. Isolate scalar evaluation, array indexing and assignment cost before selecting an optimization. Increasing cache capacity has little support here. All 283,109 warm numeric slot evaluations hit the cache, with zero streamed fallbacks. For warm 10!, line 130 takes about 34% in a single short trace. Recheck on ESP32 before relying on that estimate.
+
+### Memory
+
+The optimized 1000! computation made 7,650 host C++ allocation requests and 10,715 substring calls warm. The original made 590,359 requests and 1,489,139 substring calls. One substring call does not necessarily allocate. Peak additional live requested bytes for the optimized computation were 3,487 cold and 160 warm. This excludes the initial listing and DIM, which run before timing, and excludes stack, allocator overhead and direct C allocations.
+
+The normal esp32dev build passed test/verify.cmd at 49,244 bytes static RAM and 374,041 bytes flash, unchanged from the tagged build. [User-reported ESP32 timings](esp32-user.csv) are separate observations. Only 10! has an explicit cold/warm pair. Other cache states were unspecified. Dynamic heap and line-level timing on the physical board remain unmeasured in this pass.
+
+## Reproduce
+
+From the project root in an x64 Visual Studio developer command prompt:
+
+```bat
+call test\benchmark\build.cmd
+python -B test\benchmark\run.py --baseline test/benchmark/baseline/summary.csv
+```
+
+The default output directory is `.pio/bench/results`. Positive delta_pct means slower. Keep the same inputs, compiler, machine and workload when comparing. Use --pairs 15 for more samples. The [reference summary](baseline/summary.csv), [raw times](baseline/samples.csv) and [per-line trace](baseline/lines.csv) are preserved separately.
+
+Each pair starts with clearRuntime and RUN, then BREAK and RUN with the same input. RUN always clears prepared lines. The warm execution retains the expression cache. Input, DIM, clock statements and printing are excluded. The time binary measures a whole calculation with a monotonic clock. Only the profile binary enables YAZEKA_PROFILE, per-line clocks and host allocation tracking. Tracing adds overhead. The Windows Arduino shim reports millisecond ticks, so the driver measures elapsed time independently.
+
+The original and optimized BASIC loops use different arithmetic and control flow. Compare a given listing across firmware revisions to measure interpreter changes.

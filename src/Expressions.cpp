@@ -507,12 +507,23 @@ static void unlinkExpression(int idx) {
   if (*link) *link = links[idx];
 }
 
+#ifdef YAZEKA_PROFILE
+unsigned long long profileSlots, profileMisses, profileDynamic, profileFallback;
+#endif
+
 static double evaluateSlot(int idx, bool isRad) {
+#ifdef YAZEKA_PROFILE
+  ++profileSlots;
+#endif
   // Older entries sharing this slot still have their complete postfix text.
   const int slot = idx % MAX_COMPILED_EXPR;
   CompiledExpr& ce = compiledExprs[slot];
-  if (compiledOwner[slot] != idx || !ce.compiled)
+  if (compiledOwner[slot] != idx || !ce.compiled) {
+#ifdef YAZEKA_PROFILE
+    ++profileFallback;
+#endif
     return calculator.evaluatePostfix(exprCache[idx].postfix, isRad);
+  }
   if (!ce.constant) return evaluate(&ce, nullptr, isRad);
   double& result = ce.literals[MAX_POSTFIX_TOKENS / 2 - 1];
   if (ce.resultReady && ce.resultRadians == isRad) return result;
@@ -542,7 +553,15 @@ static double evaluateNumeric(const String& expr, bool isRad) {
     bool dynamic = false;
     String postfix = calculator.toPostfix(expr, &dynamic);
     if (runtimeFailed) return NAN;
-    if (dynamic) return calculator.evaluatePostfix(postfix, isRad);
+    if (dynamic) {
+#ifdef YAZEKA_PROFILE
+      ++profileDynamic;
+#endif
+      return calculator.evaluatePostfix(postfix, isRad);
+    }
+#ifdef YAZEKA_PROFILE
+    ++profileMisses;
+#endif
     // Invalidate the key before replacing its text, including on allocation failure.
     if (exprCacheCount == MAX_EXPR_CACHE) unlinkExpression(idx);
     releaseText(exprCache[idx].infix);

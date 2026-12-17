@@ -6,6 +6,7 @@ void executeNextBasicLine();
 void executeAssignment(const String& line, bool echo);
 void skipLoop(const String* counter, bool doLoop = false);
 void executeRandomize(const String& args);
+void invalidatePreparedHints(int index);
 void clearPreparedLines();
 bool executePreparedLine();
 void executeNextCounter(const String& name);

@@ -1,5 +1,6 @@
 #include <cmath>
 #include "Program.h"
+#include "Execution.h"
 #include "Arrays.h"
 #include "Language.h"
 #include "Expressions.h"
@@ -47,6 +48,10 @@ struct PostfixToken {
 
 // Compiled expression (tokenized postfix)
 #define MAX_POSTFIX_TOKENS 32
+enum class NumericOp : uint8_t {
+  General, Copy, Binary, TruncateQuotient, ProductFirst, ProductLast, IndexedProduct
+};
+
 struct CompiledExpr {
   // Store doubles only for numeric literals, in evaluation order.
   // Expressions exceeding either cache capacity are streamed in full.
@@ -57,6 +62,7 @@ struct CompiledExpr {
   bool constant;
   bool resultReady;
   bool resultRadians;
+  NumericOp op;
 };
 
 // Cache of compiled expressions
@@ -204,6 +210,29 @@ static void decodeToken(const String& t, PostfixToken& tok, double& number, bool
   }
 }
 
+// Recognize short arithmetic sequences once. Retain the original tokens so
+// nested calls can still use the normal bounded operand stack.
+static NumericOp numericOp(const CompiledExpr& ce) {
+  const auto* t = ce.tokens;
+  auto basic = [](uint8_t op) { return op >= PT_ADD && op <= PT_DIV; };
+  auto sum = [](uint8_t op) { return op == PT_ADD || op == PT_SUB; };
+  if (ce.count == 1 && t[0].type == PT_VAR) return NumericOp::Copy;
+  if (ce.count == 6 && t[0].type == PT_INDEXED_VAR && t[1].type == PT_GET1 &&
+      t[2].type == PT_VAR && t[3].type == PT_MUL && t[4].type == PT_VAR && sum(t[5].type))
+    return NumericOp::IndexedProduct;
+  if (ce.count < 3 || t[0].type != PT_VAR) return NumericOp::General;
+  if (ce.count == 3 && (t[1].type == PT_VAR || t[1].type == PT_NUMBER) && basic(t[2].type))
+    return NumericOp::Binary;
+  if (t[1].type != PT_VAR) return NumericOp::General;
+  if (ce.count == 4 && t[2].type == PT_DIV && (t[3].type == PT_INT || t[3].type == PT_FIX))
+    return NumericOp::TruncateQuotient;
+  if (ce.count == 5 && sum(t[4].type)) {
+    if (t[2].type == PT_MUL && t[3].type == PT_VAR) return NumericOp::ProductFirst;
+    if (t[2].type == PT_VAR && t[3].type == PT_MUL) return NumericOp::ProductLast;
+  }
+  return NumericOp::General;
+}
+
 static void compilePostfix(const String& postfix, CompiledExpr& ce) {
   ce.compiled = false;
   ce.constant = true;
@@ -243,6 +272,7 @@ static void compilePostfix(const String& postfix, CompiledExpr& ce) {
   }
   // Only reuse spare literal storage. Full expressions keep all their operands.
   if (literalCount == MAX_POSTFIX_TOKENS / 2) ce.constant = false;
+  ce.op = numericOp(ce);
   ce.compiled = true;
 }
 
@@ -531,6 +561,56 @@ static void unlinkExpression(int idx) {
 unsigned long long profileSlots, profileMisses, profileDynamic, profileFallback;
 #endif
 
+// Bindings stay valid until clearVariables also invalidates the expression cache.
+// Check intermediate products separately to preserve range and rounding behavior.
+static double arithmetic(const CompiledExpr& ce) {
+#ifndef ARDUINO
+  ++evaluatorRuns;
+#endif
+  const auto* t = ce.tokens;
+  auto value = [t](int position) { return variables[t[position].varIndex].value; };
+  double a = value(0);
+  if (ce.op == NumericOp::Copy) return a;
+  double b;
+  if (ce.op == NumericOp::Binary || ce.op == NumericOp::TruncateQuotient) {
+    b = t[1].type == PT_NUMBER ? ce.literals[0] : value(1);
+    if (t[2].type == PT_DIV) {
+      if (b == 0) {
+        runtimeError("Division by zero");
+        return NAN;
+      }
+      a /= b;
+      if (ce.op == NumericOp::TruncateQuotient) a = trunc(a);
+    } else if (t[2].type == PT_MUL) a *= b;
+    else if (t[2].type == PT_ADD) a += b;
+    else a -= b;
+  } else {
+    if (ce.op == NumericOp::IndexedProduct) {
+      int i = arrayIndex(a);
+      if (runtimeFailed) return NAN;
+      const auto& array = variables[t[1].varIndex];
+      if (array.numDims != 1 || !array.arrayData || i >= array.totalSize) {
+        runtimeError("Invalid array index or rank");
+        return NAN;
+      }
+      a = array.arrayData[i] * value(2);
+      b = value(4);
+    } else if (ce.op == NumericOp::ProductFirst) {
+      a *= value(1);
+      b = value(3);
+    } else {
+      b = value(1) * value(2);
+    }
+    if (!std::isfinite(a) || !std::isfinite(b)) {
+      runtimeError("Math domain or range error");
+      return NAN;
+    }
+    a = t[ce.count-1].type == PT_ADD ? a+b : a-b;
+  }
+  if (!std::isfinite(a)) runtimeError("Math domain or range error");
+  return a;
+}
+
 static double evaluateSlot(int idx, bool isRad) {
 #ifdef YAZEKA_PROFILE
   ++profileSlots;
@@ -544,6 +624,7 @@ static double evaluateSlot(int idx, bool isRad) {
 #endif
     return calculator.evaluatePostfix(exprCache[idx].postfix, isRad);
   }
+  if (ce.op != NumericOp::General && !evalBase) return arithmetic(ce);
   if (!ce.constant) return evaluate(&ce, nullptr, isRad);
   double& result = ce.literals[MAX_POSTFIX_TOKENS / 2 - 1];
   if (ce.resultReady && ce.resultRadians == isRad) return result;
@@ -583,7 +664,10 @@ static double evaluateNumeric(const String& expr, bool isRad) {
     ++profileMisses;
 #endif
     // Invalidate the key before replacing its text, including on allocation failure.
-    if (exprCacheCount == MAX_EXPR_CACHE) unlinkExpression(idx);
+    if (exprCacheCount == MAX_EXPR_CACHE) {
+      invalidatePreparedHints(idx);
+      unlinkExpression(idx);
+    }
     releaseText(exprCache[idx].infix);
     exprCache[idx].postfix = postfix;
     exprCache[idx].infix = expr;
@@ -617,11 +701,10 @@ double evalExprFast(const String& expr, bool isRad) {
   return evaluateNumeric(expr, isRad);
 }
 
-// A prepared instruction can outlive its cached expression. Verify the key
-// after FIFO eviction or NEW before using either compiled or postfix code.
+// Prepared entries own these hints. Both eviction and CLEAR invalidate them.
 double evalPrepared(const String& expr, int8_t& hint) {
   if (runtimeFailed) return NAN;
-  if (hint >= 0 && hint < exprCacheCount && matches(hint, expr))
+  if (hint >= 0)
     return evaluateSlot(hint, isRadiansMode);
   const double value = evaluateNumeric(expr, isRadiansMode);
   hint = !runtimeFailed && lastHit >= 0 && matches(lastHit, expr) ? lastHit : -1;
@@ -629,6 +712,7 @@ double evalPrepared(const String& expr, int8_t& hint) {
 }
 
 void clearExprCache() {
+  invalidatePreparedHints(-1);
   // A failed compilation can also leave text in the first unused slot.
   for (int i = 0; i < MAX_EXPR_CACHE && i <= exprCacheCount; ++i) {
     releaseText(exprCache[i].infix);

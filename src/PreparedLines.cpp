@@ -44,6 +44,13 @@ void remember(const String& line, Op op, const String& operand, int target,
 }
 }
 
+void invalidatePreparedHints(int index) {
+  for (auto& entry : entries) {
+    if (index < 0 || entry.operandHint == index) entry.operandHint = -1;
+    if (index < 0 || entry.argumentHint == index) entry.argumentHint = -1;
+  }
+}
+
 void clearPreparedLines() {
   for (auto& entry : entries) {
     entry.op = Op::Empty;

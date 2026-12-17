@@ -126,6 +126,10 @@ New protocol after 338777e. See docs/DARAGUT_PROTOCOL.md. test/host/input_checks
 
 Performance work from 246ac32. The added control_checks.cpp assertions passed before and after the change, including changing indices, array growth, rank changes, fractional indices and calculated subscripts. Prepared stores bind the index variable slot. Compiled reads combine variable lookup with one-dimensional access. verify.cmd, 13032 differential runs and 192 complete factorial checks passed. See test/benchmark/README.md for host measurements. Board timing pending.
 
+## 118 · Short arithmetic and prepared expressions
+
+Starting from b0c075d, test/host/control_checks.cpp verifies intermediate overflow, division by zero, preserved destinations, array reads, truncation and mismatched counters before and after optimization. Recognize arithmetic shapes at compile time and invalidate prepared slot hints on eviction and reset. verify.cmd passed. The host warm 1000! median dropped from 19.8960 to 8.7152 ms across five pairs. No board upload.
+
 ## New entry template
 
 - ID and classification

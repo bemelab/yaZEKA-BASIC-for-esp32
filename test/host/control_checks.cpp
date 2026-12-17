@@ -33,6 +33,19 @@ void controlChecks() {
   assert(runCase({"10 DIM R(2)", "20 FOR J=0 TO 1", "30 R(J+1)=J+8",
                   "40 X=R(J+1)", "50 NEXT J", "60 PRINT X"}) == "9.000000\n");
 
+  assert(runCase({"10 DIM R(1):R(1)=9:J=1:M=2:C=3",
+                  "20 FOR I=1 TO 4", "30 X=R(J)*M+C", "40 Y=X-C*M",
+                  "50 Z=INT(Y/M)", "60 R(J)=Z", "70 NEXT I",
+                  "80 PRINT X:Y=INT(-7/2):PRINT Y"}) == "9.000000\n-3.000000\n");
+  assert(runCase({"10 X=7:B=2", "20 FOR I=1 TO 2", "30 Y=INT(X/B)",
+                  "40 B=0", "50 NEXT I"}) == "Division by zero at line 30\n");
+  assert(getVariableValue("Y")==3);
+  assert(runCase({"10 I=2:X=4", "20 FOR J=1 TO 2", "30 X=X*I+1",
+                  "40 I=10^308", "50 NEXT J"}) == "Math domain or range error at line 30\n");
+  assert(getVariableValue("X")==9);
+  assert(runCase({"10 FOR I=1 TO 2", "20 NEXT i", "30 FOR J=1 TO 2",
+                  "40 GOTO 20"}) == "NEXT without matching FOR at line 20\n");
+  newProgram();
   bool dynamic = false;
   assert(calculator.toPostfix("LEN(A$)", &dynamic) == "@LEN(A$)" && dynamic);
   assert(runCase({"10 PRINT LEN(\"AB\")", "20 PRINT ASC(\"A\")",

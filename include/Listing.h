@@ -9,6 +9,7 @@ struct Instruction {
   uint16_t thenAt, elseAt;
   uint8_t op;
   bool branch;
+  String operand;  // Owned by the executable stream, independent of LIST.
 };
 
 struct SourceLine {
@@ -43,4 +44,4 @@ void stripComments(String& line);
 int statementEnd(const String& text, int start, int limit);
 void executeBytecode(int start, int limit, bool branch);
 void linkProgram();
-void dispatch(const Instruction& instruction, const String& line);
+void dispatch(const Instruction& instruction);

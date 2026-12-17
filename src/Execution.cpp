@@ -107,12 +107,12 @@ void skipLoop(const String* counter, bool doLoop) {
             runtimeError("FOR nesting limit exceeded");
             return;
           }
-          int eq = line.text.indexOf('=',cmd.argument);
-          if (eq < cmd.argument || eq >= cmd.end) {
+          int eq = cmd.operand.indexOf('=');
+          if (eq < 0) {
             runtimeError("Incomplete FOR statement");
             return;
           }
-          names[depth] = line.text.substring(cmd.argument,eq);
+          names[depth] = cmd.operand.substring(0,eq);
           names[depth].trim();
           if (!isValidVarName(names[depth]) || names[depth].endsWith("$")) {
             runtimeError("Invalid FOR variable");
@@ -123,8 +123,7 @@ void skipLoop(const String* counter, bool doLoop) {
         continue;
       }
       if (!closes(cmd.op,opener)) continue;
-      String name = line.text.substring(cmd.argument,cmd.end);
-      name.trim();
+      const String& name = cmd.operand;
       if (!counter && !doLoop && name.length()) {
         runtimeError("Unexpected command argument");
         return;

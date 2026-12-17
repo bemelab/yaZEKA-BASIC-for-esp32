@@ -70,11 +70,11 @@ void executeAssignment(const String& line, bool echo) {
     case 3: setArrayValue3D(name, coords[0], coords[1], coords[2], value); break;
   }
   if (!echo && !runtimeFailed && programState == RUNNING) {
-    if (!rank) rememberAssignment(line, name, rhs);
-    if (rank == 1 && programLines[pc] == line) {
+    if (!rank) rememberAssignment(name, rhs);
+    if (rank == 1 && listing[pc].count == 1) {
       const String subscript = lhs.substring(lp + 1, lhs.length() - 1);
       if (subscript.length() == lhs.length() - lp - 2)
-        rememberAssignment(line, name, rhs, &subscript);
+        rememberAssignment(name, rhs, &subscript);
     }
   }
   if (!echo || runtimeFailed) return;

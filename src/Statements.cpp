@@ -12,7 +12,7 @@
 #include "StringFunctions.h"
 
 // Validate the complete target before modifying either stack or PC.
-static void jumpToLine(const String& target, const String* call = nullptr) {
+static void jumpToLine(const String& target, bool call = false) {
   const int number = parseLineNumber(target);
   if (!number) return;
   int destination = findLineIndex(number);
@@ -21,7 +21,6 @@ static void jumpToLine(const String& target, const String* call = nullptr) {
     return;
   }
   if (call) {
-    rememberCall(*call, destination);
     callSubroutine(destination);
   } else {
     pc = destination;
@@ -63,17 +62,11 @@ void executeRandomize(const String& args) {
   randomSeed(static_cast<uint32_t>(seed));
 }
 
-void dispatch(const Instruction& ins, const String& line) {
+void dispatch(const Instruction& ins) {
   const int offset = ins.start;
   const uint8_t cmd = ins.op;
-  if (cmd == CMD_UNKNOWN) return executeAssignment(line,false);
+  const String& args = ins.operand;
   if (cmd == CMD_REM) return;
-  String args;
-  if (cmd != CMD_IF && ins.argument < ins.end) {
-    args = line.substring(ins.argument-offset);
-    if (args.length() != size_t(ins.end-ins.argument)) return runtimeError("Out of memory");
-    args.trim();
-  }
 
   if (args.length() && (cmd == CMD_RETURN || cmd == CMD_WEND || cmd == CMD_END ||
                         cmd == CMD_RAD || cmd == CMD_DEG)) {
@@ -162,18 +155,13 @@ void dispatch(const Instruction& ins, const String& line) {
         runtimeError("IF without THEN");
         return;
       }
-      String condition = line.substring(ins.argument-offset, ins.thenAt-offset);
-      if (condition.length() != size_t(ins.thenAt-ins.argument)) return runtimeError("Out of memory");
-      condition.trim();
-      const int yes = ins.thenAt + 4;
+      const int yes = ins.thenAt+4;
       const int end = ins.elseAt ? ins.elseAt : ins.end;
-      int first = yes;
-      while (first < end && isspace(programLines[pc].charAt(first))) ++first;
-      if (!condition.length() || first == end || (ins.elseAt && ins.elseAt+4 >= ins.end)) {
+      if (!args.length() || (ins.elseAt && ins.elseAt+4 >= ins.end)) {
         runtimeError("Incomplete IF statement");
         return;
       }
-      const bool take = evalExprFast(condition, isRadiansMode) != 0;
+      const bool take = evalExprFast(args, isRadiansMode) != 0;
       if (runtimeFailed) return;
       if (take) executeBytecode(yes,end,true);
       else if (ins.elseAt) executeBytecode(ins.elseAt+4,ins.end,true);
@@ -253,8 +241,7 @@ void dispatch(const Instruction& ins, const String& line) {
   }
 
   case CMD_NEXT: {
-    args.toUpperCase();
-    rememberNext(line, args);
+    rememberNext(args);
     executeNextCounter(args);
     break;
   }
@@ -286,11 +273,11 @@ void dispatch(const Instruction& ins, const String& line) {
   }
 
   case CMD_GOSUB:
-    jumpToLine(args, &line);
+    jumpToLine(args, true);
     break;
 
   case CMD_RETURN:
-    rememberCall(line, -1);
+    rememberReturn();
     returnFromSubroutine();
     break;
 
@@ -298,7 +285,7 @@ void dispatch(const Instruction& ins, const String& line) {
     executeAssignment(args, false);
     break;
   default:
-    executeAssignment(line, false);
+    executeAssignment(args, false);
     break;
   }
 }

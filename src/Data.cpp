@@ -19,11 +19,7 @@ static String nextField() {
     for (; statement < source.count; ++statement) {
       const auto& ins = source.code[statement];
       if (ins.op != CMD_DATA) continue;
-      String fields = source.text.substring(ins.argument,ins.end);
-      if (fields.length() != size_t(ins.end-ins.argument)) {
-        runtimeError("Out of memory");
-        return "";
-      }
+      const String& fields = ins.operand;
       int end = expressionSeparator(fields,offset,',');
       String value = fields.substring(offset,end);
       if (end == (int)fields.length()) { ++statement; offset = 0; }

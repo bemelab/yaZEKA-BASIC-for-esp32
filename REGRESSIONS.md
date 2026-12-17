@@ -146,6 +146,10 @@ From 698055b. Clone the active listing only after a base CRC match. Apply change
 
 Starting from 1f99e67, add a separate esp32auth profile with a private build-time device key. Default esp32dev stays open. Windows tests in tools/test_auth.py checked rejection of unsigned commands, wrong key, replay and tampering plus authorized upload, logout and reconnection. Both ESP32 environments compiled. The authenticated firmware has not been flashed. See docs/AUTH_BUILD.md for limitations.
 
+## 86 · Decouple the program listing from instruction execution
+
+At 4f1485a6, removing editor text after compilation in test/host/language.cpp failed at DATA line 10. Instructions now own trimmed operands. The test, verify.cmd, 13032 differential runs, both builds, authentication, transfers and 192 host factorial checks passed. On ESP32 the 32-line listing used 1152 extra heap bytes compared with 698055b. Two 1000! warm runs took 6094 ms versus 3684 ms before the intervening changes. Investigate code placement before release. Runtime operand parsing remains for dynamic expressions.
+
 ## New entry template
 
 - ID and classification

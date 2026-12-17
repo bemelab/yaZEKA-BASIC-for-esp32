@@ -142,5 +142,16 @@ void languageChecks() {
   processInput("LOAD");
   assert(!runtimeFailed && programSize==1);
   newProgram();
+  // The editor text may be unavailable after compilation. Exercise jumps,
+  // repeated assignments, loop skipping, DATA and string operands without it.
+  for (auto row : {"10 DATA 2,\"VM\"", "20 READ N,S$", "30 A=0",
+                   "40 FOR I=1 TO N", "50 A=A+I", "60 NEXT I",
+                   "70 FOR J=1 TO 0", "80 A=99", "90 NEXT J",
+                   "100 IF A=3 THEN GOSUB 130 ELSE A=0", "110 END",
+                   "130 A=A+LEN(S$)", "140 RETURN"}) storeLine(row);
+  for (int i=0; i<programSize; ++i) releaseText(const_cast<String&>(programLines[i]));
+  runListing();
+  assert(!runtimeFailed && getVariableValue("A")==5 && getStringValue("S$")=="VM");
+  newProgram();
   std::cout << "Language checks passed.\n";
 }

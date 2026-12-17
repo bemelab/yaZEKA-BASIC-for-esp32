@@ -9,7 +9,7 @@
 // Compound statements, ELSE and resumed branches keep the normal parser.
 namespace {
 constexpr int capacity = 16;
-enum class Op : uint8_t { Empty, Assign, Next, StoreArray, GuardedAssign, Call, Return };
+enum class Op : uint8_t { Empty, Assign, Next, StoreArray, GuardedAssign, Return };
 struct Entry {
   String operand;
   String argument;  // Guard or subscript, evaluated again on every visit.
@@ -22,10 +22,9 @@ struct Entry {
 };
 Entry entries[capacity];
 
-void remember(const String& line, Op op, const String& operand, int target,
+void remember(Op op, const String& operand, int target,
               const String* argument = nullptr) {
-  if (programState != RUNNING || pc < 0 || pc >= programSize ||
-      line != programLines[pc]) return;
+  if (programState != RUNNING || pc < 0 || pc >= programSize) return;
   Entry& entry = entries[pc % capacity];
   entry.op = Op::Empty;
   entry.operand = operand;
@@ -59,50 +58,35 @@ void clearPreparedLines() {
   }
 }
 
-void rememberAssignment(const String& line, const String& name, const String& rhs,
-                        const String* subscript) {
-  const String& source = programLines[pc];
-  if (source == line) {
-    const int target = findVariable(name);
-    if (target >= 0)
-      remember(source, subscript ? Op::StoreArray : Op::Assign, rhs, target, subscript);
-    return;
-  }
-
-  // A successful THEN assignment is reusable only if it is the entire branch.
-  if (subscript || !afterStatement.branch || source.indexOf(':') >= 0 ||
-      !source.substring(0, 3).equalsIgnoreCase("IF ")) return;
-  const int thenPos = findKeyword(source, "THEN", 3);
-  if (thenPos < 0 || findKeyword(source, "ELSE", thenPos + 4) >= 0) return;
-  String branch = source.substring(thenPos + 4);
-  branch.trim();
-  if (branch != line) return;
-  String condition = source.substring(3, thenPos);
-  if (condition.length() != static_cast<size_t>(thenPos - 3)) return;
-  condition.trim();
+void rememberAssignment(const String& name, const String& rhs, const String* subscript) {
+  const auto& row = listing[pc];
   const int target = findVariable(name);
-  if (target >= 0) remember(source, Op::GuardedAssign, rhs, target, &condition);
+  if (target < 0) return;
+  if (row.count == 1) {
+    remember(subscript ? Op::StoreArray : Op::Assign, rhs, target, subscript);
+  } else if (!subscript && afterStatement.branch && row.count == 2 &&
+             row.code[0].op == CMD_IF && !row.code[0].elseAt) {
+    remember(Op::GuardedAssign, rhs, target, &row.code[0].operand);
+  }
 }
 
-void rememberNext(const String& line, const String& name) {
+void rememberNext(const String& name) {
+  if (listing[pc].count != 1) return;
   const int index = name.length() && forLoopStackPtr >= 0
       ? forLoopStack[forLoopStackPtr].counterIndex : -1;
-  remember(line, Op::Next, name, index);
+  remember(Op::Next, name, index);
 }
 
-// Listing positions stay fixed during RUN. A negative target denotes RETURN.
-void rememberCall(const String& line, int destination) {
-  remember(line, destination < 0 ? Op::Return : Op::Call, "", destination);
+void rememberReturn() {
+  if (listing[pc].count == 1) remember(Op::Return, "", -1);
 }
 
 bool executePreparedLine() {
   Entry& entry = entries[pc % capacity];
   if (entry.op == Op::Empty || entry.line != pc) return false;
-  afterStatement = {pc, -1, static_cast<int>(programLines[pc].length()), false};
+  afterStatement = {pc, -1, listing[pc].length, false};
   if (entry.op == Op::Next) {
     executeNextCounter(entry.operand,entry.target);
-  } else if (entry.op == Op::Call) {
-    callSubroutine(entry.target);
   } else if (entry.op == Op::Return) {
     returnFromSubroutine();
   } else {

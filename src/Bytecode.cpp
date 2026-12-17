@@ -32,8 +32,26 @@ static bool encode(const String& source, int start, int limit, bool branch,
         if (alt >= 0) elseAt = alt;
       }
     }
-    if (output) output[used] = {uint16_t(start), uint16_t(end), uint16_t(arg),
-        uint16_t(limit), uint16_t(thenAt), uint16_t(elseAt),op,branch};
+    if (output) {
+      Instruction& ins = output[used];
+      ins = {uint16_t(start), uint16_t(end), uint16_t(arg), uint16_t(limit),
+             uint16_t(thenAt), uint16_t(elseAt),op,branch,{}};
+      int begin = op == CMD_UNKNOWN ? start : arg;
+      int stop = thenAt ? thenAt : end;
+      if (thenAt) {
+        int first = thenAt+4;
+        const int yesEnd = elseAt ? elseAt : end;
+        while (first < yesEnd && isspace(source.charAt(first))) ++first;
+        if (first == yesEnd) stop = begin;
+      }
+      while (begin < stop && isspace(source.charAt(begin))) ++begin;
+      while (stop > begin && isspace(source.charAt(stop-1))) --stop;
+      if (op != CMD_REM && stop > begin) {
+        ins.operand = source.substring(begin,stop);
+        if (ins.operand.length() != size_t(stop-begin)) return false;
+        if (op == CMD_NEXT) ins.operand.toUpperCase();
+      }
+    }
     ++used;
     if (thenAt) {
       if (!encode(source,thenAt+4,elseAt ? elseAt : limit,true,output,used)) return false;
@@ -65,17 +83,13 @@ void linkProgram() {
       auto& ins = source.code[i];
       if (ins.op != CMD_GOTO && ins.op != CMD_GOSUB) continue;
       ins.thenAt = 0;
-      int pos = ins.argument;
-      while (pos < ins.end && isspace(source.text.charAt(pos))) ++pos;
       int number = 0;
-      while (pos < ins.end && isDigit(source.text.charAt(pos))) {
-        int digit = source.text.charAt(pos)-'0';
-        if (number > (INT_MAX-digit)/10) { number = 0; break; }
-        number = number*10 + digit;
-        ++pos;
+      for (size_t pos=0; pos<ins.operand.length(); ++pos) {
+        const char c = ins.operand.charAt(pos);
+        if (c<'0' || c>'9' || number > (INT_MAX-(c-'0'))/10) { number = 0; break; }
+        number = number*10 + (c-'0');
       }
-      while (pos < ins.end && isspace(source.text.charAt(pos))) ++pos;
-      if (pos == ins.end && number) ins.thenAt = findLineIndex(number)+1;
+      if (number) ins.thenAt = findLineIndex(number)+1;
     }
   }
 }
@@ -98,16 +112,7 @@ void executeBytecode(int start, int limit, bool branch) {
       else { pc = destination; jumped = true; }
       return;
     }
-    if (!ins.start && ins.end == row.text.length()) {
-      dispatch(ins,row.text);
-    } else {
-      String line = row.text.substring(ins.start,ins.end);
-      if (line.length() != size_t(ins.end-ins.start)) return runtimeError("Out of memory");
-      // Keep original offsets for IF conditions and trim trailing whitespace
-      // only for assignment recognition.
-      if (ins.op == CMD_UNKNOWN) line.trim();
-      dispatch(ins,line);
-    }
+    dispatch(ins);
     if (ins.op == CMD_IF) return;
   }
 }

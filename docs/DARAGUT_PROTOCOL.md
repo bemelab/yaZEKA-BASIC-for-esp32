@@ -63,3 +63,19 @@ call test\host\run.cmd
 cl /nologo /O2 /EHsc /std:c++17 /Itest\host /Iinclude /Fo.pio\host-tests\ /Fe.pio\bridge.exe test\host\transfer_driver.cpp src\*.cpp
 python -B tools/test_transfer.py .pio/bridge.exe "test progs/programs/factorial5000.bas" "test progs/programs/complex_algorithms.bas"
 ```
+
+## Physical validation · 17 December 2026
+
+ESP32-WROOM-32D on COMx, 9600 baud, firmware dcedb77. Both pre-flash LIST captures matched the 448-line local example. The board reported protocol 1 after flashing. Python and pyserial exercised the protocol directly.
+
+| Check | Observed result |
+|---|---|
+| Damaged row, repeated valid row | NACK CRC, then ACK 10 twice |
+| Incomplete transaction | NACK PROGRAM with both empty and populated listings preserved |
+| 512-byte row and explicit abort | ACK 10 then ABORTED |
+| Factorial upload and readback | 25 lines, 454 bytes, CE2DBDD9 |
+| Original algorithm listing restored | 448 lines, 10264 bytes, BD0D9EF6 |
+| 30 seconds of inactivity after one row | NACK TIMEOUT, exact backup recovered by LIST |
+| RUN after recovery | All 148 output lines matched the host reference after trimming trailing whitespace |
+
+Echo was restored to ON and the serial connection closed. The firmware remains on the board. The restored listing is in RAM. The graphical Daragut client and its retry behavior were outside this test.

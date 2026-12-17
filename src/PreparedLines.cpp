@@ -18,6 +18,7 @@ struct Entry {
   Op op;
   int8_t operandHint;
   int8_t argumentHint;
+  int8_t indexVariable;
 };
 Entry entries[capacity];
 
@@ -34,6 +35,9 @@ void remember(const String& line, Op op, const String& operand, int target,
     if (entry.argument != *argument) return;
   }
   entry.operandHint = entry.argumentHint = -1;
+  // Bind the slot only. The current value and bounds can change every iteration.
+  entry.indexVariable = op == Op::StoreArray && isValidVarName(entry.argument)
+                          ? findVariable(entry.argument) : -1;
   entry.line = pc;
   entry.target = target;
   entry.op = op;
@@ -98,7 +102,10 @@ bool executePreparedLine() {
     if (entry.op == Op::GuardedAssign) {
       if (evalPrepared(entry.argument, entry.argumentHint) == 0 || runtimeFailed) return true;
     } else if (entry.op == Op::StoreArray) {
-      subscript = arrayIndex(evalPrepared(entry.argument, entry.argumentHint));
+      const int index = entry.indexVariable;
+      if (index >= 0 && !validVariableIndex(index)) return false;
+      subscript = arrayIndex(index >= 0 ? variables[index].value
+                                       : evalPrepared(entry.argument, entry.argumentHint));
       if (runtimeFailed) return true;
     }
     const double value = evalPrepared(entry.operand, entry.operandHint);

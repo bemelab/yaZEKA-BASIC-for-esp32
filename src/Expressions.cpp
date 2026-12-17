@@ -35,7 +35,7 @@ enum PostfixTokenType : uint8_t {
   // String functions that return numbers
   PT_LEN, PT_ASC, PT_VAL, PT_INSTR,
   // Array access
-  PT_GET1, PT_GET2, PT_GET3,
+  PT_GET1, PT_GET2, PT_GET3, PT_INDEXED_VAR,
   PT_NEG
 };
 
@@ -234,6 +234,10 @@ static void compilePostfix(const String& postfix, CompiledExpr& ce) {
       if (literalCount == MAX_POSTFIX_TOKENS / 2) return;
       ce.literals[literalCount++] = number;
     }
+    // Preserve both indices without growing the token. Only compiled code
+    // emits this pair. The array slot follows the subscript variable.
+    if (token.type == PT_GET1 && ce.count && ce.tokens[ce.count-1].type == PT_VAR)
+      ce.tokens[ce.count-1].type = PT_INDEXED_VAR;
     ++ce.count;
     start = end + 1;
   }
@@ -448,7 +452,23 @@ static double VM_HOT evaluate(const CompiledExpr* compiled, const String* postfi
       case PT_ATAN2D: v2 = epop(); v1 = epop(); epush(atan2(v1, v2) * 180.0 / PI_CONST); break;
       case PT_POW_FUNC: v2 = epop(); v1 = epop(); epush(pow(v1, v2)); break;
 
-      // Array access
+      // A(J) can read J directly instead of pushing and popping it.
+      case PT_INDEXED_VAR: {
+        const int array = compiled->tokens[cursor++].varIndex;
+        if (!validVariableIndex(t.varIndex) || !validVariableIndex(array)) {
+          runtimeError("Invalid variable index");
+          return NAN;
+        }
+        const int i = arrayIndex(variables[t.varIndex].value);
+        if (runtimeFailed) return NAN;
+        const Variable& v = variables[array];
+        if (v.numDims != 1 || !v.arrayData || i >= v.totalSize) {
+          runtimeError("Invalid array index or rank");
+          return NAN;
+        }
+        epush(v.arrayData[i]);
+        break;
+      }
       case PT_GET1:
       case PT_GET2:
       case PT_GET3: {

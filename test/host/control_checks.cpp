@@ -20,6 +20,19 @@ static std::string runCase(std::initializer_list<const char*> lines) {
 }
 
 void controlChecks() {
+  // A cached variable subscript must follow both the index and array storage.
+  assert(runCase({"10 DIM R(1)", "20 FOR J=0 TO 3", "30 R(j)=J+4",
+                  "40 X=R(J)", "50 NEXT J", "60 PRINT X:R(0)=1:PRINT R(2)"})
+         == "7.000000\n6.000000\n");
+  assert(runCase({"10 DIM R(2):J=1", "20 FOR I=1 TO 2", "30 X=R(J)",
+                  "40 DIM R(1,1)", "50 NEXT I"})
+         == "Invalid array index or rank at line 30\n");
+  assert(runCase({"10 DIM R(2):J=1", "20 FOR I=1 TO 2", "30 R(J)=I",
+                  "40 J=0.5", "50 NEXT I"})
+         == "Invalid array index at line 30\n");
+  assert(runCase({"10 DIM R(2)", "20 FOR J=0 TO 1", "30 R(J+1)=J+8",
+                  "40 X=R(J+1)", "50 NEXT J", "60 PRINT X"}) == "9.000000\n");
+
   bool dynamic = false;
   assert(calculator.toPostfix("LEN(A$)", &dynamic) == "@LEN(A$)" && dynamic);
   assert(runCase({"10 PRINT LEN(\"AB\")", "20 PRINT ASC(\"A\")",

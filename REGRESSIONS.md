@@ -122,6 +122,10 @@ New behavior after 3a12fa7. See docs/USER_GUIDE.md for syntax. test/host/languag
 
 New protocol after 338777e. See docs/DARAGUT_PROTOCOL.md. test/host/input_checks.cpp covers echo, canonical CRC32, bounds, duplicate frames, bad ordering, cancellation and rollback. verify.cmd passed. The pipe-based tools/test_transfer.py recovered from injected corruption and a lost ACK. Full readbacks matched 25 lines (CE2DBDD9) and 448 lines (BD0D9EF6). No board access or Daragut GUI test.
 
+## 117 · Variable array indices
+
+Performance work from 246ac32. The added control_checks.cpp assertions passed before and after the change, including changing indices, array growth, rank changes, fractional indices and calculated subscripts. Prepared stores bind the index variable slot. Compiled reads combine variable lookup with one-dimensional access. verify.cmd, 13032 differential runs and 192 complete factorial checks passed. See test/benchmark/README.md for host measurements. Board timing pending.
+
 ## New entry template
 
 - ID and classification

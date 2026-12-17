@@ -89,7 +89,8 @@ bool executeDim(String args) {
 }
 
 int arrayIndex(double value) {
-  if (!std::isfinite(value) || value < 0 || value >= maxElements || trunc(value) != value) {
+  // Range-check before casting. This also rejects NaN and both infinities.
+  if (!(value >= 0 && value < maxElements) || static_cast<int>(value) != value) {
     runtimeError("Invalid array index");
     return 0;
   }

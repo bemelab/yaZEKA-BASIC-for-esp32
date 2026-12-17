@@ -48,3 +48,19 @@ The default output directory is `.pio/bench/results`. Positive delta_pct means s
 Each pair starts with clearRuntime and RUN, then BREAK and RUN with the same input. RUN always clears prepared lines. The warm execution retains the expression cache. Input, DIM, clock statements and printing are excluded. The time binary measures a whole calculation with a monotonic clock. Only the profile binary enables YAZEKA_PROFILE, per-line clocks and host allocation tracking. Tracing adds overhead. The Windows Arduino shim reports millisecond ticks, so the driver measures elapsed time independently.
 
 The original and optimized BASIC loops use different arithmetic and control flow. Compare a given listing across firmware revisions to measure interpreter changes.
+
+## Variable array indices · follow-up to 246ac32
+
+For a paired comparison, save the original time.exe as .pio/bench/arraybase.exe before rebuilding. Run `python -B test/benchmark/arrays.py arraybase.exe` and `python -B test/benchmark/arrays.py`, then repeat in reverse order. Each entry below averages two medians of seven warm loops of 100,000 iterations. Each loop includes arithmetic, assignment and NEXT. These are host costs.
+
+| Loop | Before (ns/iteration) | After (ns/iteration) |
+|---|---:|---:|
+| Scalar read | 72.12 | 70.27 |
+| Array read | 95.74 | 76.08 |
+| Scalar write | 85.61 | 83.73 |
+| Array write | 117.62 | 90.32 |
+| Computed index write | 129.33 | 121.26 |
+
+The optimized BASIC listing ran unchanged. Warm medians fell from 237.0 to 225.8 microseconds for 100!, 4539.5 to 4080.6 for 500!, and 22774.8 to 19896.0 for 1000!. The 10! median rose from 19.3 to 19.9 microseconds. No speedup is established for that short case. See [all measurements](arrays-summary.csv).
+
+PlatformIO reports 49,244 bytes of static RAM and 374,421 bytes of flash (+380). No device timing was collected for this change.

@@ -291,7 +291,7 @@ void dispatch(const Instruction& ins) {
 }
 
 // A bare NEXT resolves the active counter each time the line is reached.
-void executeNextCounter(const String& name, int boundIndex) {
+void BASIC_HOT executeNextCounter(const String& name, int boundIndex) {
   if (gosubStackPtr >= 0 && forLoopStackPtr <= gosubStack[gosubStackPtr].forTop) {
     runtimeError("NEXT without matching FOR");
     return;

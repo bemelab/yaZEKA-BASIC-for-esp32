@@ -95,3 +95,18 @@ COMx, 9600 baud, [fast factorial](../../test%20progs/programs/factorial_fast.bas
 | 1000 | 7480 | 3683 | 7466 | 3684 |
 
 A further [60 cold cycles](esp32-cycles.csv) at 500! took 751 to 753 ms each. All outputs matched and every post-BREAK sample showed 310420 free bytes with a largest block of 110580 bytes. This measures retained memory between cycles. Peak heap during execution is still unknown.
+
+## ESP32 instruction placement (#123)
+
+Same board, program, timer boundaries and cold/warm procedure as above. All times are in ms. Each result was checked against Python's exact factorial.
+
+| N | 0439dc5 cold | 0439dc5 warm | IRAM cold | IRAM warm |
+|---|---:|---:|---:|---:|
+| 10 | 6 | 4 | 5 | 3 |
+| 100 | 49 | 46 | 39 | 37 |
+| 500 | 1153 | 1148 | 718 | 716 |
+| 1000 | 6100 | 6094 | 3597 | 3595 |
+
+The 6094 ms result repeated before the change. The IRAM column is one paired run. With the listing loaded before RUN, free heap fell from 311764 to 309032 bytes. The final ELF uses 64987 bytes in .iram0.text. Recheck performance and heap after layout or toolchain changes.
+
+On the intermediate 1f99e67 build, a shortened hour.bas run completed 118 blocks of 50000 iterations in 241502 ms. Every checksum was 1250025000. Free heap was 313908 bytes before and 313700 bytes with variables still live at the end. The largest block stayed at 110580 bytes. The full hour and peak heap measurements remain pending.

@@ -81,7 +81,7 @@ void rememberReturn() {
   if (listing[pc].count == 1) remember(Op::Return, "", -1);
 }
 
-bool executePreparedLine() {
+bool BASIC_HOT executePreparedLine() {
   Entry& entry = entries[pc % capacity];
   if (entry.op == Op::Empty || entry.line != pc) return false;
   afterStatement = {pc, -1, listing[pc].length, false};

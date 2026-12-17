@@ -88,7 +88,7 @@ bool executeDim(String args) {
   return resizeArray(name, rank, dims, false);
 }
 
-int arrayIndex(double value) {
+int BASIC_HOT arrayIndex(double value) {
   // Range-check before casting. This also rejects NaN and both infinities.
   if (!(value >= 0 && value < maxElements) || static_cast<int>(value) != value) {
     runtimeError("Invalid array index");

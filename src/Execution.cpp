@@ -143,7 +143,7 @@ void skipLoop(const String* counter, bool doLoop) {
   runtimeError(doLoop ? "DO without LOOP" : counter ? "FOR without NEXT" : "WHILE without WEND");
 }
 
-void executeNextBasicLine() {
+void BASIC_HOT executeNextBasicLine() {
   if (pc >= programSize) {
     // A natural fall-through with an active loop points back to its opener.
     if (gosubStackPtr >= 0) {

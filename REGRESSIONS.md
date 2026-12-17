@@ -150,6 +150,10 @@ Starting from 1f99e67, add a separate esp32auth profile with a private build-tim
 
 At 4f1485a6, removing editor text after compilation in test/host/language.cpp failed at DATA line 10. Instructions now own trimmed operands. The test, verify.cmd, 13032 differential runs, both builds, authentication, transfers and 192 host factorial checks passed. On ESP32 the 32-line listing used 1152 extra heap bytes compared with 698055b. Two 1000! warm runs took 6094 ms versus 3684 ms before the intervening changes. Investigate code placement before release. Runtime operand parsing remains for dynamic expressions.
 
+## 123 · Recover ESP32 factorial throughput
+
+At 0439dc5, warm 1000! took 6094 ms twice vs 3684 ms on 698055b. Moving eight frequently used functions into IRAM reduced this to 3595 ms at a cost of 2732 free heap bytes. The exact original slowdown mechanism is unconfirmed. See test/benchmark/README.md. Both firmware profiles built and verify.cmd passed. On esp32dev, the 448-line algorithm suite matched all 148 output lines. A verified one-line patch on 1000 rows changed free heap from 232896 to 232900 bytes but reduced the largest block from 110580 to 86004 bytes. Monitor repeated patches for fragmentation. Restored CRC32 7EB79A50.
+
 ## New entry template
 
 - ID and classification

@@ -612,7 +612,7 @@ static double arithmetic(const CompiledExpr& ce) {
   return a;
 }
 
-static double evaluateSlot(int idx, bool isRad) {
+static double BASIC_HOT evaluateSlot(int idx, bool isRad) {
 #ifdef YAZEKA_PROFILE
   ++profileSlots;
 #endif
@@ -705,7 +705,7 @@ double evalExprFast(const String& expr, bool isRad) {
 }
 
 // Prepared entries own these hints. Both eviction and CLEAR invalidate them.
-double evalPrepared(const String& expr, int8_t& hint) {
+double BASIC_HOT evalPrepared(const String& expr, int8_t& hint) {
   if (runtimeFailed) return NAN;
   if (hint >= 0)
     return evaluateSlot(hint, isRadiansMode);

@@ -16,6 +16,13 @@
 
 #define YAZEKA_VERSION "1.21"
 
+// Keep the interpreter's frequently executed paths in ESP32 instruction RAM.
+#ifdef ARDUINO_ARCH_ESP32
+#define BASIC_HOT IRAM_ATTR
+#else
+#define BASIC_HOT
+#endif
+
 // --- Configuration ---
 #define STACK_SIZE 100
 #define MAX_INPUT_LENGTH 512

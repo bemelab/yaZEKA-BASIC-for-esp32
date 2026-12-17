@@ -103,7 +103,7 @@ Continuation afterStatement = {};
 Continuation pendingInput = {};
 Continuation resumePosition = {};
 
-void resumeAt(Continuation position) {
+void BASIC_HOT resumeAt(Continuation position) {
   pc = position.line;
   if (position.offset < 0) {
     ++pc;

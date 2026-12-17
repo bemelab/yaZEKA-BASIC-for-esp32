@@ -7,7 +7,7 @@ Variable variables[MAX_VARIABLES];
 int variableCount = 0;
 static_assert(MAX_VARIABLES <= 128, "Variable indices must fit in int8_t");
 
-bool validVariableIndex(int index) {
+bool BASIC_HOT validVariableIndex(int index) {
   return index >= 0 && index < variableCount;
 }
 

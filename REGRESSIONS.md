@@ -138,6 +138,10 @@ From b6a1e14, link valid literal jumps at RUN without reporting unreachable erro
 
 From 9ab5066, test/host/control_checks.cpp checks deferred errors, variable creation, CLEAR, edits, and released records. The speculative parser never evaluates operands. A failed preparation falls back to parsing at execution. Host tests, esp32dev build, 13032 differential runs and the paired comparison passed. See test/benchmark/compare120.csv. No hardware upload.
 
+## 121 · Smart Upload
+
+From 698055b. Clone the active listing only after a base CRC match. Apply changed rows and deletions, then check the final CRC before commit. verify.cmd and tools/test_transfer.py passed. On COMx, the device rejected a stale base and incorrect final CRC, accepted a delete, insert and replacement, then restored the original 32 lines with CRC 7EB79A50. Python client tested. Dragut GUI integration pending.
+
 ## New entry template
 
 - ID and classification

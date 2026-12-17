@@ -8,7 +8,7 @@ Send one command per CR or LF. Wait for a complete line containing only `Ready.`
 
 | Command | Response with echo disabled |
 |---|---|
-| INFO | yaZEKA BASIC 1.21 PROTOCOL 1 MAXLINES 1000 MAXINPUT 512 |
+| INFO | yaZEKA BASIC 1.21 PROTOCOL 1 MAXLINES 1000 MAXINPUT 512 PATCH |
 | SIZE | LINES 2 BYTES 18 |
 | LIST | Numbered source lines followed by the prompt |
 | CRC32 | CRC32 092ECBF6 |
@@ -41,7 +41,7 @@ UPLOAD END              -> VERIFIED 092ECBF6
 - Only accept ACK with the expected number. Retry a damaged frame or lost acknowledgment up to three times. The last accepted frame may be repeated. On persistent failure send UPLOAD ABORT. An idle transfer expires after 30 seconds. The host read inactivity timeout is five seconds.
 - A missing or incorrect final checksum discards the candidate. Empty uploads are refused. If the final reply is lost, inspect the actual listing before retrying. Never assume the commit failed.
 - For Verify, compare canonical bytes from LIST as well as CRC32. Show missing, extra and changed rows in the editor. Download should confirm before replacing unsaved edits. Store a timestamped backup before Upload. Skip an identical upload.
-- Protocol 1 stages complete listings. Per-line differential updates, authentication and a graphical Daragut integration remain future work.
+- Full uploads remain compatible with earlier clients. Clients may negotiate the PATCH extension below.
 
 ## Reference client
 
@@ -79,3 +79,11 @@ ESP32-WROOM-32D on COMx, 9600 baud, firmware dcedb77. Both pre-flash LIST captur
 | RUN after recovery | All 148 output lines matched the host reference after trimming trailing whitespace |
 
 Echo was restored to ON and the serial connection closed. The firmware remains on the board. The restored listing is in RAM. The graphical Daragut client and its retry behavior were outside this test.
+
+## Smart Upload · optional PATCH extension
+
+Check for the separate PATCH token in INFO. The reference client downloads and backs up the previous listing, then selects a patch only when its outgoing frames are smaller. A full readback is still required. No extra writes occur for identical programs.
+
+Send `UPLOAD PATCH <baseCRC> <newCRC>` using two eight-digit hex values. Wait for PATCH READY. NACK BASE means the device changed since the download. Obtain a new snapshot before attempting another edit. The board stages a copy, so peak memory still needs room for two listings.
+
+Send deletions first as `@<CRC> <number>` with the CRC of the decimal line number plus LF. Use ordinary numbered source frames for inserts and replacements. A duplicate frame has the same effect. Finish with UPLOAD END or UPLOAD ABORT. The device checks the complete target CRC before swapping listings. Existing clients can keep sending UPLOAD BEGIN.

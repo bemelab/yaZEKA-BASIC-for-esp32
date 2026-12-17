@@ -8,7 +8,7 @@ bool terminalEcho = true;
 
 namespace {
 Listing staged;
-bool active;
+bool active, patching;
 uint32_t expected, lastActivity;
 
 struct Digest {
@@ -57,13 +57,13 @@ bool hexValue(const String& input, int start, uint32_t& value) {
 }
 
 void cancel() {
-  active = false;
+  active = patching = false;
   staged.reset();
 }
 
 void receive(const String& input) {
   uint32_t supplied;
-  if (input.length() < 13 || input.length() > MAX_INPUT_LENGTH+10 ||
+  if (input.length() < (patching ? 11u : 13u) || input.length() > MAX_INPUT_LENGTH+10 ||
       input.charAt(0) != '@' || input.charAt(9) != ' ' || !hexValue(input,1,supplied))
   {
     Serial.println("NACK FRAME");
@@ -85,6 +85,12 @@ void receive(const String& input) {
     }
     n = n*10+digit;
   }
+  if (patching && n && input.charAt(10)!='0' && pos==(int)input.length()) {
+    staged.erase(n,n);
+    Serial.print("ACK ");
+    Serial.println(n);
+    return;
+  }
   if (!n || input.charAt(10)=='0' || input.charAt(pos)!=' ' ||
       ++pos >= (int)input.length() || isspace(input.charAt(pos)) ||
       isspace(input.charAt(input.length()-1))) {
@@ -97,7 +103,7 @@ void receive(const String& input) {
     return;
   }
   // A retry after a lost ACK must not add a second record.
-  if (staged.count && n <= staged[staged.count-1].number) {
+  if (!patching && staged.count && n <= staged[staged.count-1].number) {
     const auto& last = staged[staged.count-1];
     if (n != last.number || last.text != text) {
       Serial.println("NACK ORDER");
@@ -183,9 +189,30 @@ bool transferCommand(const String& input) {
     Serial.print("yaZEKA BASIC " YAZEKA_VERSION " PROTOCOL 1 MAXLINES ");
     Serial.print(MAX_PROGRAM_LINES);
     Serial.print(" MAXINPUT ");
-    Serial.println(MAX_INPUT_LENGTH);
+    Serial.print(MAX_INPUT_LENGTH);
+    Serial.println(" PATCH");
   } else if (cmd=="UPLOAD") {
-    if (arg.length()==14 && arg.startsWith("BEGIN ") && hexValue(arg,6,target)) {
+    if (arg.length()==23 && arg.startsWith("PATCH ") && arg.charAt(14)==' ' &&
+        hexValue(arg,6,target) && hexValue(arg,15,expected)) {
+      Digest original;
+      original.program(listing);
+      if (original.crc()!=target) {
+        Serial.println("NACK BASE");
+        return true;
+      }
+      for (int i=0; i<programSize; ++i) {
+        String copy = programLines[i];
+        if (copy.length()!=programLines[i].length() ||
+            !staged.put(lineNumbers[i],std::move(copy))) {
+          cancel();
+          Serial.println("NACK STORE");
+          return true;
+        }
+      }
+      active = patching = true;
+      lastActivity = millis();
+      Serial.println("PATCH READY");
+    } else if (arg.length()==14 && arg.startsWith("BEGIN ") && hexValue(arg,6,target)) {
       active = true;
       expected = target;
       lastActivity = millis();

@@ -55,15 +55,30 @@ def download(port):
     return data
 
 
-def upload(port, data):
+def changes(previous, data):
+    def rows(source):
+        return {int(line.split(b" ", 1)[0]): line for line in source.splitlines(True)}
+    old, new = rows(previous), rows(data)
+    # Delete first so a full 1000-line listing has room for insertions.
+    return ([str(n).encode() + b"\n" for n in sorted(old.keys() - new.keys())] +
+            [line for n, line in new.items() if old.get(n) != line])
+
+
+def upload(port, data, previous=None):
     if not data or canonical(data) != data:
         raise ValueError("Expected a nonempty canonical program")
     digest = crc(data)
-    expect(port, b"UPLOAD BEGIN " + digest, b"UPLOAD READY")
+    frames = data.splitlines(keepends=True)
+    patch = changes(previous, data) if previous else []
+    if patch and sum(len(r)+10 for r in patch)+9 < len(data)+10*len(frames):
+        expect(port, b"UPLOAD PATCH " + crc(previous) + b" " + digest, b"PATCH READY")
+        frames = patch
+    else:
+        expect(port, b"UPLOAD BEGIN " + digest, b"UPLOAD READY")
     try:
-        for row in data.splitlines(keepends=True):
+        for row in frames:
             frame = b"@" + crc(row) + b" " + row[:-1]
-            ack = b"ACK " + row.split(b" ", 1)[0]
+            ack = b"ACK " + row[:-1].split(b" ", 1)[0]
             for attempt in range(4):
                 try:
                     expect(port, frame, ack)
@@ -103,7 +118,8 @@ def main():
         try:
             if state[-1] == b"ECHO ON":
                 expect(device, b"ECHO OFF", b"ECHO OFF\nECHO OFF")
-            if b" PROTOCOL 1 " not in request(device, b"INFO"):
+            info = request(device, b"INFO")
+            if b" PROTOCOL 1 " not in info:
                 raise RuntimeError("Unsupported protocol")
             remote = download(device)
             if args.action == "download":
@@ -118,7 +134,7 @@ def main():
                 backup = args.path.with_suffix(datetime.now().strftime(".%Y%m%d-%H%M%S.bak.bas"))
                 save_new(backup, remote)
                 print("Backup", backup)
-                upload(device, local)
+                upload(device, local, remote if b"PATCH" in info.split() else None)
             print("Verified", crc(remote if local is None else local).decode())
         finally:
             if state[-1] == b"ECHO ON":

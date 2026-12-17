@@ -4,7 +4,11 @@
 #include <climits>
 #include <utility>
 
+#ifdef YAZEKA_AUTH
+bool terminalEcho = false;
+#else
 bool terminalEcho = true;
+#endif
 
 namespace {
 Listing staged;
@@ -179,6 +183,12 @@ bool transferCommand(const String& input) {
   }
   uint32_t target;
   if (cmd=="ECHO") {
+#ifdef YAZEKA_AUTH
+    if (arg=="ON") {
+      Serial.println("ECHO OFF");
+      return true;
+    }
+#endif
     if (arg=="ON" || arg=="OFF") terminalEcho = arg=="ON";
     else if (arg.length()) {
       Serial.println("Expected ECHO ON or OFF");

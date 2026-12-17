@@ -2,6 +2,7 @@
 #include <cstdio>
 #include "Language.h"
 #include "Transfer.h"
+#include "Auth.h"
 #include "Execution.h"
 #include "Console.h"
 #include "Program.h"
@@ -162,6 +163,14 @@ void executeImmediate(String line) {
 // Handle transfer frames before splitting pasted BASIC commands.
 void processInput(String input) {
   runtimeFailed = false;
+#ifdef YAZEKA_AUTH
+  if (!authorizeInput(input)) return;
+#else
+  if (programState == IDLE && !uploading() && input.equalsIgnoreCase("AUTH STATUS")) {
+    Serial.println("AUTH OFF");
+    return;
+  }
+#endif
   if (uploading()) {
     transferCommand(input);
     return;
@@ -225,6 +234,9 @@ void processInput(String input) {
 }
 
 void pollSerial() {
+#ifdef YAZEKA_AUTH
+  expireAuthentication();
+#endif
   if (uploading()) expireTransfer();
   if (Serial.available() > 0) {
     char c = Serial.read();
@@ -262,7 +274,7 @@ void pollSerial() {
       }
     }
     else if (isPrintable(c)) {
-      if (inputBuffer.length() >= MAX_INPUT_LENGTH + (uploading() && inputBuffer.charAt(0)=='@' ? 10 : 0)) {
+      if (inputBuffer.length() >= serialLimit + (uploading() && inputBuffer.charAt(0)=='@' ? 10 : 0)) {
         inputBuffer = "";
         discardReason = "Input line too long";
         return;

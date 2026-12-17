@@ -1,5 +1,6 @@
 """Reference serial client for yaZEKA BASIC protocol 1. Requires pyserial."""
 import argparse
+import hmac
 import difflib
 from datetime import datetime
 from pathlib import Path
@@ -44,6 +45,32 @@ def expect(port, command, reply):
     actual = request(port, command)
     if actual != reply + b"\n":
         raise RuntimeError(actual[:120])
+
+
+class Authenticated:
+    """Sign each request independently. The key never crosses the UART."""
+    def __init__(self, port, key):
+        if request(port, b"AUTH STATUS") not in (b"AUTH ON LOCKED\n", b"AUTH ON ADMIN\n"):
+            raise RuntimeError("Expected a protected, idle device")
+        challenge = request(port, b"LOGIN")
+        if not re.fullmatch(rb"CHALLENGE [0-9a-f]{32}\n", challenge):
+            raise RuntimeError("Missing challenge")
+        self.nonce = challenge.split()[1]
+        self.key = key
+        self.counter = 0
+        self.port = port
+        expect(self, b"ADMIN", b"AUTH OK")
+
+    def write(self, line):
+        if not line.endswith(b"\r") or not re.fullmatch(rb"[ -~]+", line[:-1]):
+            raise ValueError("Expected one ASCII command")
+        counter = f"{self.counter:08x}".encode()
+        tag = hmac.digest(self.key, self.nonce+counter+line[:-1], "sha256").hex().encode()
+        self.counter += 1
+        return self.port.write(b"!"+counter+b" "+tag+b" "+line)
+
+    def readline(self):
+        return self.port.readline()
 
 
 def download(port):
@@ -102,6 +129,7 @@ def save_new(path, data):
 def main():
     import serial
     parser = argparse.ArgumentParser()
+    parser.add_argument("--key", type=Path, help="LocalAuthKey.h for a protected device")
     parser.add_argument("port")
     parser.add_argument("action", choices=["upload", "download", "verify", "diff"])
     parser.add_argument("path", type=Path)
@@ -112,6 +140,9 @@ def main():
     device.port = args.port
     device.open()
     with device:
+        if args.key:
+            from auth_key import read
+            device = Authenticated(device, read(args.key))
         state = request(device, b"ECHO").splitlines()
         if state not in ([b"ECHO", b"ECHO ON"], [b"ECHO OFF"]):
             raise RuntimeError("Expected an idle protocol 1 console")
@@ -139,6 +170,8 @@ def main():
         finally:
             if state[-1] == b"ECHO ON":
                 expect(device, b"ECHO ON", b"ECHO ON")
+            if args.key:
+                expect(device,b"LOGOUT",b"LOCKED")
 
 
 if __name__ == "__main__":

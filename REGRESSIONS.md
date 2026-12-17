@@ -142,6 +142,10 @@ From 9ab5066, test/host/control_checks.cpp checks deferred errors, variable crea
 
 From 698055b. Clone the active listing only after a base CRC match. Apply changed rows and deletions, then check the final CRC before commit. verify.cmd and tools/test_transfer.py passed. On COMx, the device rejected a stale base and incorrect final CRC, accepted a delete, insert and replacement, then restored the original 32 lines with CRC 7EB79A50. Python client tested. Dragut GUI integration pending.
 
+## 122 · Optional authenticated serial build
+
+Starting from 1f99e67, add a separate esp32auth profile with a private build-time device key. Default esp32dev stays open. Windows tests in tools/test_auth.py checked rejection of unsigned commands, wrong key, replay and tampering plus authorized upload, logout and reconnection. Both ESP32 environments compiled. The authenticated firmware has not been flashed. See docs/AUTH_BUILD.md for limitations.
+
 ## New entry template
 
 - ID and classification

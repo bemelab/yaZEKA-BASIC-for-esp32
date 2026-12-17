@@ -1,6 +1,7 @@
 #include <cmath>
 #include <cstdio>
 #include "Language.h"
+#include "Transfer.h"
 #include "Execution.h"
 #include "Console.h"
 #include "Program.h"
@@ -111,6 +112,7 @@ void executeImmediate(String line) {
   } else if (command.equalsIgnoreCase("HELP")) {
     Serial.println("=== yaZEKA BASIC HELP ===");
     Serial.println("Commands: RUN, LIST, NEW, BREAK, HELP, HEAP, FRE, VARS, CLEAR, CONT");
+    Serial.println("Transfer: ECHO, INFO, SIZE, CRC32, VERIFY, UPLOAD");
     Serial.println("Editor: DELETE, RENUM, SAVE, LOAD");
     Serial.println("Program: STOP, DATA, READ, RESTORE, ON, DO, LOOP, UNTIL, DEF FN");
     Serial.println("Statements: LET, PRINT, INPUT, GOTO, GOSUB, RETURN");
@@ -157,9 +159,13 @@ void executeImmediate(String line) {
   }
 }
 
-// MODIFIED: processInput now echoes program lines when pasted
+// Handle transfer frames before splitting pasted BASIC commands.
 void processInput(String input) {
   runtimeFailed = false;
+  if (uploading()) {
+    transferCommand(input);
+    return;
+  }
   if (input.length() > MAX_INPUT_LENGTH) {
     Serial.println("Input line too long");
     return;
@@ -186,7 +192,7 @@ void processInput(String input) {
     resumeAt(position);
     return;
   }
-  if (!input.length()) return;
+  if (!input.length() || transferCommand(input)) return;
 
   // Only unquoted backslashes separate pasted commands. A physical
   // line ending always starts a fresh line, even after a malformed quote.
@@ -212,13 +218,14 @@ void processInput(String input) {
       Serial.println("Use BREAK before NEW");
       return;
     }
-    if (isProgramLineStart(segment)) storeLine(segment, true);
+    if (isProgramLineStart(segment)) storeLine(segment, terminalEcho);
     else executeImmediate(segment);
     if (runtimeFailed) return;
   }
 }
 
 void pollSerial() {
+  if (uploading()) expireTransfer();
   if (Serial.available() > 0) {
     char c = Serial.read();
     // RUN may reach INPUT between CR and LF. Consume the pair only once.
@@ -230,15 +237,16 @@ void pollSerial() {
     if (discardReason) {
       // Do not execute a prefix or suffix of an oversized command.
       if (c == '\r' || c == '\n') {
-        Serial.println();
+        if (terminalEcho) Serial.println();
         Serial.println(discardReason);
+        if (uploading()) Serial.println("NACK FRAME");
         discardReason = nullptr;
         if (programState == IDLE) Serial.println("Ready.");
       }
       return;
     }
     if (c == '\r' || c == '\n') {
-      Serial.println();
+      if (terminalEcho) Serial.println();
 
       processInput(inputBuffer);
       inputBuffer = "";
@@ -250,11 +258,11 @@ void pollSerial() {
     else if (c == '\b' || c == 127) {
       if (inputBuffer.length() > 0) {
         inputBuffer.remove(inputBuffer.length() - 1);
-        Serial.print("\b \b");
+        if (terminalEcho) Serial.print("\b \b");
       }
     }
     else if (isPrintable(c)) {
-      if (inputBuffer.length() >= MAX_INPUT_LENGTH) {
+      if (inputBuffer.length() >= MAX_INPUT_LENGTH + (uploading() && inputBuffer.charAt(0)=='@' ? 10 : 0)) {
         inputBuffer = "";
         discardReason = "Input line too long";
         return;
@@ -265,7 +273,7 @@ void pollSerial() {
         return;
       }
       inputBuffer += c;
-      Serial.print(c);
+      if (terminalEcho) Serial.print(c);
     }
   }
 }

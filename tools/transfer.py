@@ -1,0 +1,129 @@
+"""Reference serial client for yaZEKA BASIC protocol 1. Requires pyserial."""
+import argparse
+import difflib
+from datetime import datetime
+from pathlib import Path
+import re
+import zlib
+
+
+def crc(data):
+    return f"{zlib.crc32(data):08X}".encode()
+
+
+def canonical(data):
+    lines = []
+    previous = 0
+    for row in data.splitlines():
+        match = re.fullmatch(rb"([1-9][0-9]{0,9}) ([!-~][ -~]*)", row)
+        if not match or len(row) > 512 or row.endswith(b" "):
+            raise ValueError(f"Invalid source line {row[:40]!r}")
+        number = int(match[1])
+        if not previous < number <= 2147483647:
+            raise ValueError("Expected unique ascending line numbers")
+        previous = number
+        lines.append(row + b"\n")
+    if len(lines) > 1000:
+        raise ValueError("Too many lines")
+    return b"".join(lines)
+
+
+def request(port, command):
+    port.write(command + b"\r")
+    result = []
+    while True:
+        line = port.readline()
+        if not line.endswith(b"\n"):
+            raise TimeoutError(command[:12])
+        if line.rstrip(b"\r\n") == b"Ready.":
+            return b"".join(result)
+        result.append(line.replace(b"\r\n", b"\n"))
+
+
+def expect(port, command, reply):
+    actual = request(port, command)
+    if actual != reply + b"\n":
+        raise RuntimeError(actual[:120])
+
+
+def download(port):
+    raw = request(port, b"LIST")
+    data = canonical(raw)
+    if raw != data:
+        raise ValueError("Noncanonical listing")
+    expect(port, b"VERIFY " + crc(data), b"VERIFIED " + crc(data))
+    return data
+
+
+def upload(port, data):
+    if not data or canonical(data) != data:
+        raise ValueError("Expected a nonempty canonical program")
+    digest = crc(data)
+    expect(port, b"UPLOAD BEGIN " + digest, b"UPLOAD READY")
+    try:
+        for row in data.splitlines(keepends=True):
+            frame = b"@" + crc(row) + b" " + row[:-1]
+            ack = b"ACK " + row.split(b" ", 1)[0]
+            for attempt in range(4):
+                try:
+                    expect(port, frame, ack)
+                    break
+                except (TimeoutError, RuntimeError):
+                    if attempt == 3:
+                        raise
+        expect(port, b"UPLOAD END", b"VERIFIED " + digest)
+    except BaseException:
+        request(port, b"UPLOAD ABORT")
+        raise
+    if download(port) != data:
+        raise RuntimeError("Readback mismatch")
+
+
+def save_new(path, data):
+    with path.open("xb") as output:
+        output.write(data)
+
+
+def main():
+    import serial
+    parser = argparse.ArgumentParser()
+    parser.add_argument("port")
+    parser.add_argument("action", choices=["upload", "download", "verify", "diff"])
+    parser.add_argument("path", type=Path)
+    args = parser.parse_args()
+    local = None if args.action == "download" else canonical(args.path.read_bytes())
+    device = serial.Serial(None, 9600, timeout=5, write_timeout=5)
+    device.dtr = device.rts = False
+    device.port = args.port
+    device.open()
+    with device:
+        state = request(device, b"ECHO").splitlines()
+        if state not in ([b"ECHO", b"ECHO ON"], [b"ECHO OFF"]):
+            raise RuntimeError("Expected an idle protocol 1 console")
+        try:
+            if state[-1] == b"ECHO ON":
+                expect(device, b"ECHO OFF", b"ECHO OFF\nECHO OFF")
+            if b" PROTOCOL 1 " not in request(device, b"INFO"):
+                raise RuntimeError("Unsupported protocol")
+            remote = download(device)
+            if args.action == "download":
+                save_new(args.path, remote)
+            elif local != remote:
+                if args.action != "upload":
+                    if args.action == "diff":
+                        print("".join(difflib.unified_diff(
+                            remote.decode().splitlines(True), local.decode().splitlines(True),
+                            "device", "local")))
+                    raise SystemExit("Different programs")
+                backup = args.path.with_suffix(datetime.now().strftime(".%Y%m%d-%H%M%S.bak.bas"))
+                save_new(backup, remote)
+                print("Backup", backup)
+                upload(device, local)
+            print("Verified", crc(remote if local is None else local).decode())
+        finally:
+            if state[-1] == b"ECHO ON":
+                expect(device, b"ECHO ON", b"ECHO ON")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,65 @@
+# Daragut serial transfer · protocol 1
+
+yaZEKA BASIC 1.21 development build, 9600 baud, 8N1. Use an idle console. Do not reset the board or toggle DTR/RTS. A reset can erase the RAM listing before backup. Connect only when the interpreter is idle and no INPUT is pending. Do not share a port between clients.
+
+## Dialogue
+
+Send one command per CR or LF. Wait for a complete line containing only `Ready.` before sending the next command. Ignore the CR in CRLF. Query `ECHO` and remember the setting. With echo enabled the device also returns typed characters. Send `ECHO OFF` and wait for its acknowledgment before transfers. Restore the previous setting at the end. Echo defaults to ON at boot.
+
+| Command | Response with echo disabled |
+|---|---|
+| INFO | yaZEKA BASIC 1.21 PROTOCOL 1 MAXLINES 1000 MAXINPUT 512 |
+| SIZE | LINES 2 BYTES 18 |
+| LIST | Numbered source lines followed by the prompt |
+| CRC32 | CRC32 092ECBF6 |
+| CRC32 10 | CRC32 1C33A3C6 |
+| VERIFY 092ECBF6 | VERIFIED 092ECBF6 or MISMATCH followed by the actual checksum |
+
+Example listing for the table above and the upload below:
+
+```basic
+10 PRINT 1
+20 END
+```
+
+## Canonical bytes
+
+Use printable ASCII. Each row has a positive decimal line number up to 2147483647 without leading zeros, one space, and nonempty source without surrounding whitespace. Preserve internal spaces and case. Sort strictly ascending, reject duplicate numbers and use one LF after every row including the last. The 512-byte limit includes the number and space and excludes LF and frame header. CRC-32/ISO-HDLC matches Python zlib.crc32. Render eight uppercase hexadecimal digits. The empty listing has checksum 00000000. This detects accidental corruption and provides no authentication or confidentiality.
+
+## Transaction example
+
+Each arrow represents a separate request and expected reply. Wait for the prompt after each reply.
+
+```text
+UPLOAD BEGIN 092ECBF6    -> UPLOAD READY
+@1C33A3C6 10 PRINT 1     -> ACK 10
+@C5252876 20 END         -> ACK 20
+UPLOAD END              -> VERIFIED 092ECBF6
+```
+
+- Upload into a separate listing. Never send NEW before a transaction. The active listing and variables survive a rejected upload. Success replaces the listing and clears runtime state. The transaction requires enough heap for both copies.
+- Only accept ACK with the expected number. Retry a damaged frame or lost acknowledgment up to three times. The last accepted frame may be repeated. On persistent failure send UPLOAD ABORT. An idle transfer expires after 30 seconds. The host read inactivity timeout is five seconds.
+- A missing or incorrect final checksum discards the candidate. Empty uploads are refused. If the final reply is lost, inspect the actual listing before retrying. Never assume the commit failed.
+- For Verify, compare canonical bytes from LIST as well as CRC32. Show missing, extra and changed rows in the editor. Download should confirm before replacing unsaved edits. Store a timestamped backup before Upload. Skip an identical upload.
+- Protocol 1 stages complete listings. Per-line differential updates, authentication and a graphical Daragut integration remain future work.
+
+## Reference client
+
+From the project root with Python and pyserial, replace PORT with the idle device name. The download destination must be new. Upload automatically backs up the existing program beside the source file and checks the complete readback.
+
+```text
+python tools/transfer.py PORT download copy.bas
+python tools/transfer.py PORT verify copy.bas
+python tools/transfer.py PORT diff copy.bas
+python tools/transfer.py PORT upload copy.bas
+```
+
+## Offline testing
+
+In a Visual Studio developer prompt, run the following from the project root. The test uses pipes and injects a corrupt frame and a lost acknowledgment.
+
+```bat
+call test\host\run.cmd
+cl /nologo /O2 /EHsc /std:c++17 /Itest\host /Iinclude /Fo.pio\host-tests\ /Fe.pio\bridge.exe test\host\transfer_driver.cpp src\*.cpp
+python -B tools/test_transfer.py .pio/bridge.exe "test progs/programs/factorial5000.bas" "test progs/programs/complex_algorithms.bas"
+```

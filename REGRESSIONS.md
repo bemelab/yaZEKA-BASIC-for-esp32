@@ -76,23 +76,23 @@ Performance improvement from clean 5570969. The second NEXT I in the three-itera
 
 ## 93 · Prepared GOSUB and RETURN
 
-Performance improvement from clean a81e1bb. The second GOSUB 60 and RETURN still split text. The pc, stack and zero-substring assertion in test/host/control_checks.cpp failed before caching whole-line destinations. Both paths share the original stack checks and continuation handling. The focused test including target deletion, full host suite and esp32dev build passed. COM15 measured 2204 to 415 ms for 10000 calls. See [measurements](test/stress/OPTIMIZATIONS.md).
+Performance improvement from clean a81e1bb. The second GOSUB 60 and RETURN still split text. The pc, stack and zero-substring assertion in test/host/control_checks.cpp failed before caching whole-line destinations. Both paths share the original stack checks and continuation handling. The focused test including target deletion, full host suite and esp32dev build passed. COMx measured 2204 to 415 ms for 10000 calls. See [measurements](test/stress/OPTIMIZATIONS.md).
 
 ## 83 · Hashed expression lookup
 
-Performance improvement from clean 0df4249. Reading 100 cached literals in insertion order failed the cacheProbes < 5 * MAX_EXPR_CACHE assertion in test/host/math_checks.cpp. Bucket chains verify full keys, unlink FIFO victims and reset on NEW. The new assertion, repeated wraparound, host suite and ESP32 build passed. COM15 lookup workload improved from 1373 ms to 768 ms. See [measurements](test/stress/OPTIMIZATIONS.md).
+Performance improvement from clean 0df4249. Reading 100 cached literals in insertion order failed the cacheProbes < 5 * MAX_EXPR_CACHE assertion in test/host/math_checks.cpp. Bucket chains verify full keys, unlink FIFO victims and reset on NEW. The new assertion, repeated wraparound, host suite and ESP32 build passed. COMx lookup workload improved from 1373 ms to 768 ms. See [measurements](test/stress/OPTIMIZATIONS.md).
 
 ## 84 · Reuse successful numeric constants
 
-Performance improvement from clean 36690a5. Five evaluations of SQRT(144)+2^5+ABS(-3)+COS(0) failed evaluatorRuns == 1 in test/host/math_checks.cpp. Cache successful pure compiled results in spare literal space for the active angle mode. Variables, arrays, string calls, MILLIS, RND and errors remain live. Added two recent lookup positions and placed the evaluation loop and stack helpers in ESP32 instruction RAM after measuring slower array reads. The focused checks, host suite, 13032 differential cases and ESP32 build passed. COM15 constant workload improved from 1759 ms to 620 ms. See [measurements](test/stress/OPTIMIZATIONS.md).
+Performance improvement from clean 36690a5. Five evaluations of SQRT(144)+2^5+ABS(-3)+COS(0) failed evaluatorRuns == 1 in test/host/math_checks.cpp. Cache successful pure compiled results in spare literal space for the active angle mode. Variables, arrays, string calls, MILLIS, RND and errors remain live. Added two recent lookup positions and placed the evaluation loop and stack helpers in ESP32 instruction RAM after measuring slower array reads. The focused checks, host suite, 13032 differential cases and ESP32 build passed. COMx constant workload improved from 1759 ms to 620 ms. See [measurements](test/stress/OPTIMIZATIONS.md).
 
 ## 88 · Avoid floating-point formatting for integer string results
 
-Resource improvement from 734c5fb. LEN("AB"), ASC("A") and INSTR("AB","B") caused three floating conversions. The original combined probe in test/host/control_checks.cpp failed with floatingFormats=3 and cacheProbes=15. Integer formatting now handles all three. VAL keeps double precision. The isolated zero-format assertion, full host suite and esp32dev build passed. The [COM15 retest](test/reliability/after88.txt) recovered the full 308356-byte baseline after combined stress. Printing 5000000000 still triggers first-use floating formatter storage. The earlier eight-byte discrepancy between allocation sequences was not individually traced.
+Resource improvement from 734c5fb. LEN("AB"), ASC("A") and INSTR("AB","B") caused three floating conversions. The original combined probe in test/host/control_checks.cpp failed with floatingFormats=3 and cacheProbes=15. Integer formatting now handles all three. VAL keeps double precision. The isolated zero-format assertion, full host suite and esp32dev build passed. The [COMx retest](test/reliability/after88.txt) recovered the full 308356-byte baseline after combined stress. Printing 5000000000 still triggers first-use floating formatter storage. The earlier eight-byte discrepancy between allocation sequences was not individually traced.
 
 ## 94 · Prepared expression lookup
 
-Performance improvement from 1550e21. The initial combined test on 734c5fb recorded 15 cache comparisons for five operand evaluations in B(1)=I, A=B(1) and IF A>0 THEN X=A+1. Per-operand slot hints now verify the full expression before reuse. test/host/control_checks.cpp checks the five-comparison bound and forced recycling of all slots while the loop is active. Host suite, 13032 differential cases and esp32dev build passed. COM15 median times over five runs improved from 430 to 379 ms for the array and 299 to 287 ms for IF. See [results](test/stress/results-94.txt).
+Performance improvement from 1550e21. The initial combined test on 734c5fb recorded 15 cache comparisons for five operand evaluations in B(1)=I, A=B(1) and IF A>0 THEN X=A+1. Per-operand slot hints now verify the full expression before reuse. test/host/control_checks.cpp checks the five-comparison bound and forced recycling of all slots while the loop is active. Host suite, 13032 differential cases and esp32dev build passed. COMx median times over five runs improved from 430 to 379 ms for the array and 299 to 287 ms for IF. See [results](test/stress/results-94.txt).
 
 ## 107 · Evaluate numeric string calls in operand order
 
@@ -117,6 +117,10 @@ At bc455d9 line 501 failed the extended capacity check. Compile statement opcode
 ## 100–104, 112–115 · Program commands and storage
 
 New behavior after 3a12fa7. See docs/USER_GUIDE.md for syntax. test/host/language.cpp covers storage rollback, range editing, renumbered branches, data types, indexed transfers, DO depth, function parameters and STOP continuations. It also runs test progs/programs/language120.bas after renumbering. Host checks and esp32dev compilation passed. The differential runner matched 60fe795 in 13032 cases. NVS uses a host substitute in tests. No hardware upload.
+
+## 116 · Transactional serial transfer
+
+New protocol after 338777e. See docs/DARAGUT_PROTOCOL.md. test/host/input_checks.cpp covers echo, canonical CRC32, bounds, duplicate frames, bad ordering, cancellation and rollback. verify.cmd passed. The pipe-based tools/test_transfer.py recovered from injected corruption and a lost ACK. Full readbacks matched 25 lines (CE2DBDD9) and 448 lines (BD0D9EF6). No board access or Daragut GUI test.
 
 ## New entry template
 

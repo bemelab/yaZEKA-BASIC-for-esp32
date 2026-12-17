@@ -3,7 +3,7 @@
 #include <Arduino.h>
 
 // ================================================================================
-// yaZEKA BASIC INTERPRETER v1.20
+// yaZEKA BASIC INTERPRETER v1.21
 // "Your Advanced Zero-Error Kernel Architecture"
 
 // ================================================================================
@@ -14,7 +14,7 @@
 // Version 1.14 - Expression caching, MILLIS
 // ================================================================================
 
-#define YAZEKA_VERSION "1.20"
+#define YAZEKA_VERSION "1.21"
 
 // --- Configuration ---
 #define STACK_SIZE 100

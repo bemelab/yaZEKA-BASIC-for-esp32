@@ -16,7 +16,43 @@ static std::string sendLine(const std::string& line, const char* ending = "\r\n"
   return log.str();
 }
 
+static void transferChecks() {
+  newProgram();
+  assert(sendLine("ECHO OFF").find("ECHO OFF\nReady.")!=std::string::npos);
+  assert(sendLine("INFO").find("PROTOCOL 1")!=std::string::npos);
+  assert(sendLine("CRC32")=="CRC32 00000000\nReady.\n");
+  assert(sendLine("10 PRINT 1")=="Ready.\n");
+  sendLine("20 END");
+  assert(sendLine("SIZE")=="LINES 2 BYTES 18\nReady.\n");
+  assert(sendLine("CRC32 10")=="CRC32 1C33A3C6\nReady.\n");
+  assert(sendLine("VERIFY 092ecbf6")=="VERIFIED 092ECBF6\nReady.\n");
+  assert(sendLine("VERIFY 00000000")=="MISMATCH 092ECBF6\nReady.\n");
+  newProgram();
+  storeLine("50 END");
+  sendLine("UPLOAD BEGIN 092ECBF6");
+  assert(sendLine("NEW").find("NACK")==0);
+  assert(sendLine("@1C33A3C6 10 PRINT 2").find("NACK CRC")==0);
+  assert(sendLine("@1C33A3C6 10 PRINT 1")=="ACK 10\nReady.\n");
+  assert(sendLine("UPLOAD END").find("NACK PROGRAM")==0);
+  assert(programSize==1 && lineNumbers[0]==50);
+  sendLine("UPLOAD BEGIN 092ECBF6");
+  sendLine("@1C33A3C6 10 PRINT 1");
+  assert(sendLine("@1C33A3C6 10 PRINT 1")=="ACK 10\nReady.\n");
+  sendLine("@C5252876 20 END");
+  assert(sendLine("@1C33A3C6 10 PRINT 1").find("NACK ORDER")==0);
+  assert(lineNumbers[0]==50);
+  assert(sendLine("UPLOAD END")=="VERIFIED 092ECBF6\nReady.\n");
+  assert(programSize==2 && lineNumbers[0]==10);
+  sendLine("UPLOAD BEGIN A5A21C22");
+  assert(sendLine("@A5A21C22 10 "+std::string(509,'X')).find("ACK 10")==0);
+  sendLine("UPLOAD ABORT");
+  assert(programSize==2);
+  assert(sendLine("ECHO ON")=="ECHO ON\nReady.\n");
+  newProgram();
+}
+
 void inputChecks() {
+  transferChecks();
   newProgram();
   assert(sendLine("PRINT \"A\\X=42\\B\"").find("\nA\\X=42\\B\n") != std::string::npos);
   assert(findVariable("X") == -1);

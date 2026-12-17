@@ -1,6 +1,8 @@
 # yaZEKA BASIC User Guide
 
-ESP32 · v1.20 · development build
+ESP32 · v1.21 · development build
+
+[Serial transfer guide and verification commands](DARAGUT_PROTOCOL.md)
 [BASIC example files](examples/README.md)
 
 

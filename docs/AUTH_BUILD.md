@@ -27,3 +27,7 @@ python -B tools/test_auth.py .pio/authbridge.exe
 The Windows bridge uses a public fixture, BCrypt and a Python HMAC peer. ESP32 uses mbedTLS. Hardware authentication has not been verified.
 
 References include [RFC 2104](https://www.rfc-editor.org/rfc/rfc2104) and [Espressif's ESP-IDF 4.4 RNG documentation](https://docs.espressif.com/projects/esp-idf/en/v4.4.7/esp32/api-reference/system/random.html).
+
+## ESP32-WROOM-32D test at 916ce57
+
+An esp32auth build with a temporary test key was flashed to COMx. The board rejected an unsigned LIST and an incorrect key. A signed full upload and one-row PATCH passed exact readback. Reusing the previous sequence number with a valid MAC was rejected. A new session produced a different challenge and returned the expected listing. LOGOUT blocked subsequent unsigned LIST. These checks did not exercise every timeout or simulate physical access.

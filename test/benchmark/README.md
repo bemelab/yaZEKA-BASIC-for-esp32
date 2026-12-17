@@ -82,3 +82,16 @@ To reproduce, save the timing binary built at b0c075d as .pio/bench/before118.ex
 The compiler recognizes short numeric sequences and stores direct assignment hints until eviction. RUN resolves literal jump destinations. Whole statements can borrow listing storage. A lazy 1,536-byte heap buffer retains selected postfix expressions across CLEAR. This moves parsing to edit or transfer time. The buffer accepts exact keys up to 64 bytes and postfix strings up to 255 bytes. Once full, other expressions use the normal parser. NEW releases the buffer. Listing replacement rebuilds it. Old keys after individual edits are harmless but can occupy space until reset. Dynamic calls, many command operands and strings still require runtime parsing. Full source-independent bytecode (#86) remains open.
 
 ESP32 build totals are 49,252 bytes static RAM and 377,481 bytes flash (+8 and +3,060 from b0c075d). These timings are Windows host measurements. Board latency, peak heap and upload time remain to be measured.
+
+## ESP32-WROOM-32D hardware check · 17 December 2026
+
+COMx, 9600 baud, [fast factorial](../../test%20progs/programs/factorial_fast.bas), CRC32 7EB79A50. The installed v1.21 build was measured before flashing 698055b. The original build revision was not exposed by INFO. Cold uses CLEAR then RUN. Warm uses BREAK then RUN with the same input. Each cell is a single device measurement in ms. Python verified all digits for all sixteen results. Printing and initial DIM were outside the timed loop.
+
+| N | Before cold | After cold | Before warm | After warm |
+|---|---:|---:|---:|---:|
+| 10 | 17 | 6 | 4 | 4 |
+| 100 | 72 | 44 | 57 | 42 |
+| 500 | 1355 | 751 | 1342 | 749 |
+| 1000 | 7480 | 3683 | 7466 | 3684 |
+
+A further [60 cold cycles](esp32-cycles.csv) at 500! took 751 to 753 ms each. All outputs matched and every post-BREAK sample showed 310420 free bytes with a largest block of 110580 bytes. This measures retained memory between cycles. Peak heap during execution is still unknown.

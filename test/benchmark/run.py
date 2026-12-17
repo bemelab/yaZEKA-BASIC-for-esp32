@@ -65,7 +65,7 @@ for name, start, stop in (("fast", 100, 240), ("input", 110, 300)):
         mid = median(values)
         delta = round(100*(mid/baseline[key]-1), 2) if baseline else ""
         summary.append((*key, mid, min(values), max(values), *stats[key], delta))
-        print(*key, mid, "us", delta)
+        print(*key, f"{mid/1000:.6f}", "ms", delta)
 
 save("summary.csv", "program n state median_us min_us max_us hits misses dynamic fallback substrings peak_extra_bytes allocations delta_pct", summary)
 save("lines.csv", "program n state line visits profile_ns", lines)

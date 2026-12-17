@@ -64,3 +64,21 @@ For a paired comparison, save the original time.exe as .pio/bench/arraybase.exe 
 The optimized BASIC listing ran unchanged. Warm medians fell from 237.0 to 225.8 microseconds for 100!, 4539.5 to 4080.6 for 500!, and 22774.8 to 19896.0 for 1000!. The 10! median rose from 19.3 to 19.9 microseconds. No speedup is established for that short case. See [all measurements](arrays-summary.csv).
 
 PlatformIO reports 49,244 bytes of static RAM and 374,421 bytes of flash (+380). No device timing was collected for this change.
+
+## Arithmetic, linked jumps and expression preparation · #118–120
+
+The [comparison in milliseconds](compare120.csv) uses the b0c075d timer and the updated timer on the same machine. Each timer runs six cold/warm pairs per size, then repeats in reverse executable order. All 768 complete outputs matched Python. Medians include arithmetic and interpreter dispatch. They exclude listing entry, RUN setup, INPUT, DIM and output. Timings for short cases are particularly sensitive to other processes.
+
+| Fast listing | Before (ms) | After (ms) | Reduction |
+|---|---:|---:|---:|
+| 10! cold | 0.064350 | 0.021100 | 67.21% |
+| 10! warm | 0.019450 | 0.013650 | 29.82% |
+| 100! warm | 0.229500 | 0.142700 | 37.82% |
+| 500! warm | 4.068750 | 1.872100 | 53.99% |
+| 1000! warm | 20.250000 | 8.296200 | 59.03% |
+
+To reproduce, save the timing binary built at b0c075d as .pio/bench/before118.exe, build the new revision, then run `python -B test/benchmark/compare_ms.py before118.exe time.exe`. The regular benchmark prints milliseconds and retains its existing machine-readable units for historical comparisons.
+
+The compiler recognizes short numeric sequences and stores direct assignment hints until eviction. RUN resolves literal jump destinations. Whole statements can borrow listing storage. A lazy 1,536-byte heap buffer retains selected postfix expressions across CLEAR. This moves parsing to edit or transfer time. The buffer accepts exact keys up to 64 bytes and postfix strings up to 255 bytes. Once full, other expressions use the normal parser. NEW releases the buffer. Listing replacement rebuilds it. Old keys after individual edits are harmless but can occupy space until reset. Dynamic calls, many command operands and strings still require runtime parsing. Full source-independent bytecode (#86) remains open.
+
+ESP32 build totals are 49,252 bytes static RAM and 377,481 bytes flash (+8 and +3,060 from b0c075d). These timings are Windows host measurements. Board latency, peak heap and upload time remain to be measured.

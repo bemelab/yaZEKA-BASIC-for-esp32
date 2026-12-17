@@ -134,6 +134,10 @@ Starting from b0c075d, test/host/control_checks.cpp verifies intermediate overfl
 
 From b6a1e14, link valid literal jumps at RUN without reporting unreachable errors. Bind prepared NEXT to the expected counter slot. Borrow whole-line text and avoid redundant argument slicing. Control, input and language tests passed, including edits and GOSUB continuations. verify.cmd passed and the warm fast 1000! median reached 8.2018 ms on Windows. No board upload.
 
+## 120 · Bounded edit-time postfix preparation
+
+From 9ab5066, test/host/control_checks.cpp checks deferred errors, variable creation, CLEAR, edits, and released records. The speculative parser never evaluates operands. A failed preparation falls back to parsing at execution. Host tests, esp32dev build, 13032 differential runs and the paired comparison passed. See test/benchmark/compare120.csv. No hardware upload.
+
 ## New entry template
 
 - ID and classification

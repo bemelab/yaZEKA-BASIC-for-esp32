@@ -1,4 +1,5 @@
 #include "Calculator.h"
+#include "Precompile.h"
 #include "Expressions.h"
 #include "Console.h"
 #include "Program.h"
@@ -46,6 +47,30 @@ void controlChecks() {
   assert(runCase({"10 FOR I=1 TO 2", "20 NEXT i", "30 FOR J=1 TO 2",
                   "40 GOTO 20"}) == "NEXT without matching FOR at line 20\n");
   newProgram();
+  // Compiling a listing must not run a branch, create variables or report
+  // expression errors before their line executes.
+  assert(runCase({"10 GOTO 40", "20 A=1/0+GHOST", "30 B=(1+",
+                  "40 X=3:PRINT X"})=="3.000000\n");
+  assert(findVariable("GHOST")<0 && findVariable("A")<0);
+  newProgram();
+  storeLine("10 A=2");
+  storeLine("20 B=A*4+3");
+  assert(findVariable("A")<0 && findVariable("B")<0);
+  String compiled;
+  assert(precompiledPostfix("A*4+3",compiled) && compiled=="VAR_A 4 * 3 +");
+  assert(!precompiledPostfix("A*4-3",compiled));
+  for (int repeat=0; repeat<2; ++repeat) {
+    clearRuntime();
+    startProgram();
+    for (int i=0;i<5 && programState==RUNNING;++i) loop();
+    assert(!runtimeFailed && getVariableValue("B")==11);
+  }
+  storeLine("20 B=A*4-3");
+  startProgram();
+  for (int i=0;i<5 && programState==RUNNING;++i) loop();
+  assert(!runtimeFailed && getVariableValue("B")==5);
+  newProgram();
+  assert(!precompiledPostfix("A*4+3",compiled));
   bool dynamic = false;
   assert(calculator.toPostfix("LEN(A$)", &dynamic) == "@LEN(A$)" && dynamic);
   assert(runCase({"10 PRINT LEN(\"AB\")", "20 PRINT ASC(\"A\")",

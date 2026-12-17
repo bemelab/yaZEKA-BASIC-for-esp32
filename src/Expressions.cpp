@@ -1,6 +1,7 @@
 #include <cmath>
 #include "Program.h"
 #include "Execution.h"
+#include "Precompile.h"
 #include "Arrays.h"
 #include "Language.h"
 #include "Expressions.h"
@@ -652,7 +653,9 @@ static double evaluateNumeric(const String& expr, bool isRad) {
   if (idx < 0) {
     idx = nextExpr;
     bool dynamic = false;
-    String postfix = calculator.toPostfix(expr, &dynamic);
+    String postfix;
+    if (programState != RUNNING || !precompiledPostfix(expr,postfix))
+      postfix = calculator.toPostfix(expr, &dynamic);
     if (runtimeFailed) return NAN;
     if (dynamic) {
 #ifdef YAZEKA_PROFILE

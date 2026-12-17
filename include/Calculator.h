@@ -14,7 +14,7 @@ extern int exprCacheCount;
 
 class Calculator {
   public:
-    String toPostfix(String i, bool* dynamic = nullptr);
+    String toPostfix(String i, bool* dynamic = nullptr, bool speculative = false);
     double evaluatePostfix(const String& p, bool isRad);
     static bool isFunc(const String& t);
   private:

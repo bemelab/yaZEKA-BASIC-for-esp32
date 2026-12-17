@@ -27,29 +27,30 @@ double evalUncached(const String& expr, bool isRad) {
   return calculator.evaluatePostfix(calculator.toPostfix(expr), isRad);
 }
 
-static String invalid(const char* message = "Invalid expression") {
-  runtimeError(message);
-  return "";
-}
-
 static int arity(const String& name) {
   if (name == "MIN" || name == "MAX" || name == "HYPOT" ||
       name == "ATAN2" || name == "ATAN2D" || name == "POW") return 2;
   return 1;
 }
 
-String Calculator::toPostfix(String input, bool* dynamic) {
+String Calculator::toPostfix(String input, bool* dynamic, bool speculative) {
+  bool failed = false;
+  auto invalid = [&](const char* message = "Invalid expression") -> String {
+    failed = true;
+    if (!speculative) runtimeError(message);
+    return "";
+  };
   input.replace("\xCF\x80", "pi");
   input.trim();
   std::unique_ptr<String[]> ops(new (std::nothrow) String[STACK_SIZE]);
   if (!ops) return invalid("Out of memory");
   int top = 0;
   auto push = [&](const String& op) {
-    if (top == STACK_SIZE) runtimeError("Operator stack overflow");
-    else if (!op.length() || !ops[top].reserve(op.length())) runtimeError("Out of memory");
+    if (top == STACK_SIZE) invalid("Operator stack overflow");
+    else if (!op.length() || !ops[top].reserve(op.length())) invalid("Out of memory");
     else {
       ops[top] = op;
-      if (ops[top] != op) runtimeError("Out of memory");
+      if (ops[top] != op) invalid("Out of memory");
       else ++top;
     }
   };
@@ -58,15 +59,15 @@ String Calculator::toPostfix(String input, bool* dynamic) {
   int depth = 0;
   String out;
   auto emit = [&](const String& token, size_t length) {
-    if (runtimeFailed) return;
+    if (failed || runtimeFailed) return;
     const size_t end = out.length() + length + 1;
     if (!length || token.length() != length || !out.reserve(end)) {
-      runtimeError("Out of memory");
+      invalid("Out of memory");
       return;
     }
     out += token;
     out += " ";
-    if (out.length() != end) runtimeError("Out of memory");
+    if (out.length() != end) invalid("Out of memory");
   };
   auto pop = [&]() {
     --top;
@@ -75,7 +76,7 @@ String Calculator::toPostfix(String input, bool* dynamic) {
   bool needValue = true;
   int i = 0;
   const int length = input.length();
-  while (i < length && !runtimeFailed) {
+  while (i < length && !failed && !runtimeFailed) {
     char c = input.charAt(i);
     if (isspace(c)) { ++i; continue; }
     if (isDigit(c) || c == '.') {
@@ -111,11 +112,12 @@ String Calculator::toPostfix(String input, bool* dynamic) {
         else if (name == "FRE" && !call) emit("0 FRE", 5);
         else if (name == "MILLIS" && !call) emit("0 MILLIS", 8);
         else if (call && (definedFunction(name) || name == "LEN" || name == "ASC" || name == "VAL" || name == "INSTR")) {
+          if (speculative) return "";
           // Stream the whole call as one operand. Do not evaluate its arguments
           // until the VM reaches it, even when they contain nested calls.
           if (dynamic) *dynamic = true;
           const int end = expressionSeparator(input, i + 1, '\0', true);
-          if (runtimeFailed) return "";
+          if (failed || runtimeFailed) return "";
           const size_t expected = out.length() + name.length() + end - i + 3;
           out += "@";
           out += name;
@@ -195,10 +197,10 @@ String Calculator::toPostfix(String input, bool* dynamic) {
     push(op);
     needValue = true;
   }
-  if (runtimeFailed) return "";
+  if (failed || runtimeFailed) return "";
   if (depth || needValue) return invalid();
   while (top) pop();
-  if (runtimeFailed) return "";
+  if (failed || runtimeFailed) return "";
   out.trim();
   return out;
 }

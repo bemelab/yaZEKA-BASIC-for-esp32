@@ -1,4 +1,5 @@
 #include "Program.h"
+#include "Precompile.h"
 #include <new>
 #include <utility>
 
@@ -68,15 +69,21 @@ bool Listing::put(int number, String&& text) {
     ++count;
   }
   item(at) = std::move(staged);
+  if (this == &listing) precompileLine(item(at));
   return true;
 }
 
 void Listing::exchange(Listing& other) {
   for (size_t i = 0; i < sizeof(pages)/sizeof(pages[0]); ++i) pages[i].swap(other.pages[i]);
   std::swap(count,other.count);
+  if (this == &listing || &other == &listing) {
+    resetPrecompiled();
+    for (int i=0; i<listing.count; ++i) precompileLine(listing[i]);
+  }
 }
 
 void Listing::reset() {
+  if (this == &listing) resetPrecompiled();
   for (auto& page : pages) page.reset();
   count = 0;
 }

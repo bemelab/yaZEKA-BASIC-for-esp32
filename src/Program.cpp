@@ -162,6 +162,7 @@ void startProgram() {
   runtimeFailed = false;
   if (programSize > 0) {
     resetExecution();
+    linkProgram();
     pc = 0;
     programState = RUNNING;
   }

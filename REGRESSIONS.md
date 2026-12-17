@@ -130,6 +130,10 @@ Performance work from 246ac32. The added control_checks.cpp assertions passed be
 
 Starting from b0c075d, test/host/control_checks.cpp verifies intermediate overflow, division by zero, preserved destinations, array reads, truncation and mismatched counters before and after optimization. Recognize arithmetic shapes at compile time and invalidate prepared slot hints on eviction and reset. verify.cmd passed. The host warm 1000! median dropped from 19.8960 to 8.7152 ms across five pairs. No board upload.
 
+## 119 · Branch linking, NEXT and statement copies
+
+From b6a1e14, link valid literal jumps at RUN without reporting unreachable errors. Bind prepared NEXT to the expected counter slot. Borrow whole-line text and avoid redundant argument slicing. Control, input and language tests passed, including edits and GOSUB continuations. verify.cmd passed and the warm fast 1000! median reached 8.2018 ms on Windows. No board upload.
+
 ## New entry template
 
 - ID and classification

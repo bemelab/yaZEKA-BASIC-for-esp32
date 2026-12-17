@@ -9,7 +9,7 @@ void executeRandomize(const String& args);
 void invalidatePreparedHints(int index);
 void clearPreparedLines();
 bool executePreparedLine();
-void executeNextCounter(const String& name);
+void executeNextCounter(const String& name, int boundIndex = -1);
 void rememberAssignment(const String& line, const String& name, const String& rhs,
                         const String* subscript = nullptr);
 void rememberNext(const String& line, const String& name);

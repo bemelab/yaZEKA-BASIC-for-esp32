@@ -63,16 +63,17 @@ void executeRandomize(const String& args) {
   randomSeed(static_cast<uint32_t>(seed));
 }
 
-void dispatch(const Instruction& ins, String line) {
+void dispatch(const Instruction& ins, const String& line) {
   const int offset = ins.start;
   const uint8_t cmd = ins.op;
-  String args = line.substring(ins.argument-offset);
-  if (args.length() != size_t(ins.end-ins.argument)) {
-    runtimeError("Out of memory");
-    return;
+  if (cmd == CMD_UNKNOWN) return executeAssignment(line,false);
+  if (cmd == CMD_REM) return;
+  String args;
+  if (cmd != CMD_IF && ins.argument < ins.end) {
+    args = line.substring(ins.argument-offset);
+    if (args.length() != size_t(ins.end-ins.argument)) return runtimeError("Out of memory");
+    args.trim();
   }
-  args.trim();
-  line.trim();
 
   if (args.length() && (cmd == CMD_RETURN || cmd == CMD_WEND || cmd == CMD_END ||
                         cmd == CMD_RAD || cmd == CMD_DEG)) {
@@ -92,9 +93,6 @@ void dispatch(const Instruction& ins, String line) {
     case CMD_DEF:
       extendedStatement(ins,args);
       return;
-    case CMD_REM:
-      // Comment - do nothing
-      break;
 
     case CMD_RAD:
       isRadiansMode = true;
@@ -165,6 +163,7 @@ void dispatch(const Instruction& ins, String line) {
         return;
       }
       String condition = line.substring(ins.argument-offset, ins.thenAt-offset);
+      if (condition.length() != size_t(ins.thenAt-ins.argument)) return runtimeError("Out of memory");
       condition.trim();
       const int yes = ins.thenAt + 4;
       const int end = ins.elseAt ? ins.elseAt : ins.end;
@@ -254,11 +253,9 @@ void dispatch(const Instruction& ins, String line) {
   }
 
   case CMD_NEXT: {
-    String varName = args;
-    varName.trim();
-    varName.toUpperCase();
-    rememberNext(line, varName);
-    executeNextCounter(varName);
+    args.toUpperCase();
+    rememberNext(line, args);
+    executeNextCounter(args);
     break;
   }
 
@@ -307,14 +304,14 @@ void dispatch(const Instruction& ins, String line) {
 }
 
 // A bare NEXT resolves the active counter each time the line is reached.
-void executeNextCounter(const String& name) {
-  const String& varName = !name.length() && forLoopStackPtr >= 0
-      ? forLoopStack[forLoopStackPtr].varName : name;
+void executeNextCounter(const String& name, int boundIndex) {
   if (gosubStackPtr >= 0 && forLoopStackPtr <= gosubStack[gosubStackPtr].forTop) {
     runtimeError("NEXT without matching FOR");
     return;
   }
-  if (forLoopStackPtr < 0 || forLoopStack[forLoopStackPtr].varName != varName) {
+  if (forLoopStackPtr < 0 || (name.length() &&
+      (boundIndex >= 0 ? forLoopStack[forLoopStackPtr].counterIndex != boundIndex
+                       : forLoopStack[forLoopStackPtr].varName != name))) {
     runtimeError("NEXT without matching FOR");
   } else {
     auto& frame = forLoopStack[forLoopStackPtr];

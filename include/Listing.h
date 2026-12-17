@@ -5,6 +5,7 @@
 // Source spans are byte offsets. Preserve the original text for LIST and edits.
 struct Instruction {
   uint16_t start, end, argument, limit;
+  // For literal jumps thenAt holds the linked destination plus one.
   uint16_t thenAt, elseAt;
   uint8_t op;
   bool branch;
@@ -41,4 +42,5 @@ extern const NumberView lineNumbers;
 void stripComments(String& line);
 int statementEnd(const String& text, int start, int limit);
 void executeBytecode(int start, int limit, bool branch);
-void dispatch(const Instruction& instruction, String line);
+void linkProgram();
+void dispatch(const Instruction& instruction, const String& line);

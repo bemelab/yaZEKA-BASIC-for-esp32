@@ -85,7 +85,9 @@ void rememberAssignment(const String& line, const String& name, const String& rh
 }
 
 void rememberNext(const String& line, const String& name) {
-  remember(line, Op::Next, name, -1);
+  const int index = name.length() && forLoopStackPtr >= 0
+      ? forLoopStack[forLoopStackPtr].counterIndex : -1;
+  remember(line, Op::Next, name, index);
 }
 
 // Listing positions stay fixed during RUN. A negative target denotes RETURN.
@@ -98,7 +100,7 @@ bool executePreparedLine() {
   if (entry.op == Op::Empty || entry.line != pc) return false;
   afterStatement = {pc, -1, static_cast<int>(programLines[pc].length()), false};
   if (entry.op == Op::Next) {
-    executeNextCounter(entry.operand);
+    executeNextCounter(entry.operand,entry.target);
   } else if (entry.op == Op::Call) {
     callSubroutine(entry.target);
   } else if (entry.op == Op::Return) {

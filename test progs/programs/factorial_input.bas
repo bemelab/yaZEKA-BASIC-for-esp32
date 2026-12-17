@@ -1,0 +1,45 @@
+10 REM =============================================
+20 REM  1000! BIG INTEGER - WITH TIMING
+30 REM  Enter a nonnegative integer
+40 REM =============================================
+50 PREC 0
+60 BASE=10000
+70 input "N=";N
+71 IF N<0 OR N<>INT(N) THEN PRINT "Enter a nonnegative integer":GOTO 70
+80 DIM R(800)
+90 R(0)=1
+100 L=1
+110 T1=MILLIS(0)
+120 I=2
+130 IF I>N THEN 300
+140 C=0
+150 J=0
+160 IF J>=L THEN 200
+170 D=R(J)*I+C
+180 Q=INT(D/BASE)
+190 R(J)=D-Q*BASE
+195 C=Q
+196 J=J+1
+197 GOTO 160
+200 IF C=0 THEN 260
+210 R(L)=C-INT(C/BASE)*BASE
+220 C=INT(C/BASE)
+230 L=L+1
+240 GOTO 200
+260 I=I+1
+270 GOTO 130
+300 T2=MILLIS(0)
+310 PRINT N;"! computed in ";(T2-T1);"ms ";
+320 PRINT N;"! has ";(L-1)*4+LEN(STR$(R(L-1)));" digits"
+330 PRINT
+340 PRINT R(L-1);
+350 I=L-2
+360 IF I<0 THEN 410
+370 IF R(I)<1000 THEN PRINT "0";
+380 IF R(I)<100 THEN PRINT "0";
+390 IF R(I)<10 THEN PRINT "0";
+400 PRINT R(I);
+405 I=I-1
+406 GOTO 360
+410 PRINT
+420 goto 10

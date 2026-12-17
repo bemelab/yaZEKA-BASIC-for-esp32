@@ -1,0 +1,45 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "yaZEKA BASIC",
+      "version": "1.20",
+      "description": "Partial development inventory at 9bbcea4. Local SDK headers and package metadata only. Linked firmware contents and Daragut dependencies remain unverified."
+    }
+  },
+  "components": [
+    {
+      "type": "framework",
+      "name": "Arduino-ESP32",
+      "version": "2.0.17"
+    },
+    {
+      "type": "framework",
+      "name": "ESP-IDF",
+      "version": "4.4.7"
+    },
+    {
+      "type": "operating-system",
+      "name": "FreeRTOS",
+      "version": "10.4.3"
+    },
+    {
+      "type": "library",
+      "name": "Mbed TLS",
+      "version": "2.28.7"
+    },
+    {
+      "type": "library",
+      "name": "ESP-IDF NVS",
+      "version": "4.4.7"
+    }
+  ],
+  "compositions": [
+    {
+      "aggregate": "incomplete"
+    }
+  ]
+}

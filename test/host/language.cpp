@@ -172,6 +172,34 @@ void languageChecks() {
   breakProgram();
   assert(warmCount > 0 && exprCacheCount == warmCount);
   newProgram();
+  // Force slot 50 to collide with the live compiled caller in slot 0.
+  defineFunction("FNB(X)=X");
+  String body("FNA(Y)=FNB(1)");
+  for (int i = 2; i <= 51; ++i) body += String("+FNB(") + String(i) + ")";
+  defineFunction(body);
+  const int calls = compiledCallRuns;
+  for (int pass = 1; pass <= 2; ++pass) {
+    assert(evalExprFast("FNA(1)+9", true) == 1335);
+    assert(!runtimeFailed && exprCacheCount == 50);
+    assert(compiledCallRuns == calls + pass);
+  }
+  assert(evalExprFast("12345", true) == 12345 && exprCacheCount == 51);
+  newProgram();
+  // Fail a nested allocation after binding X. An identical retry must work.
+  processInput("X=42");
+  processInput("R=19");
+  defineFunction("FNL(X)=LEN(SPACE$(X))+1");
+  std::ostringstream failure;
+  auto previousOutput = std::cout.rdbuf(failure.rdbuf());
+  failReserveLength = 173;
+  processInput("R=FNL(173)+1");
+  std::cout.rdbuf(previousOutput);
+  assert(!failReserveLength && runtimeFailed);
+  assert(failure.str().find("Out of memory") != std::string::npos);
+  assert(getVariableValue("X")==42 && getVariableValue("R")==19);
+  processInput("R=FNL(173)+1");
+  assert(!runtimeFailed && getVariableValue("R")==175 && getVariableValue("X")==42);
+  newProgram();
   storeLine("10 GOTO 30");
   storeLine("20 END");
   storeLine("30 GOSUB 20");

@@ -61,3 +61,4 @@ On 2026-12-17 the [916ce57 firmware soak](hour123.txt) passed all 1776 blocks (8
 Run python -u tools/dynamic_hour.py COMx --smoke from the project root for a short trial. Omit --smoke for 3601000 ms. Use an idle, unprotected board with echo on and a nonempty listing. The runner clears variables, sets PREC 0 and restores only the saved listing and echo state. Keep power and the serial connection available. The backup remains under .pio.
 
 Each block changes S$ across 32 lengths and calls FNC 50 times per length. Each term is J + 1 + I + 65 + 12. The expected sum is 192000. Log columns are block, sum, free bytes and elapsed host ms. HEAP records the largest block at phase boundaries. Check PASS, Restored and Port closed separately.
+The [18 December 2026 run](hour129.txt) passed. All 4712 block samples reported 310272 free bytes. The largest free block measured 110580 bytes at all four phase boundaries. Measurements do not capture transient peaks between samples.

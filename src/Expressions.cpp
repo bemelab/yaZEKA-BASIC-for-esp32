@@ -38,7 +38,7 @@ enum PostfixTokenType : uint8_t {
   PT_LEN, PT_ASC, PT_VAL, PT_INSTR,
   // Array access
   PT_GET1, PT_GET2, PT_GET3, PT_INDEXED_VAR,
-  PT_NEG
+  PT_NEG, PT_CALL
 };
 
 // Single postfix token - optimized for size
@@ -242,6 +242,19 @@ static void compilePostfix(const String& postfix, CompiledExpr& ce) {
   int start = 0, literalCount = 0;
   while (start < (int)postfix.length()) {
     if (ce.count == MAX_POSTFIX_TOKENS) return;
+    if (postfix.charAt(start) == '@') {
+      // A call is one operand, including spaces and nested parentheses.
+      if (literalCount == MAX_POSTFIX_TOKENS / 2) return;
+      const int open = postfix.indexOf('(', start + 1);
+      if (open < 0) return;
+      const int close = expressionSeparator(postfix, open + 1, '\0', true);
+      if (runtimeFailed) return;
+      ce.tokens[ce.count++].type = PT_CALL;
+      ce.literals[literalCount++] = start;
+      ce.constant = false;
+      start = close + 2;
+      continue;
+    }
     int end = postfix.indexOf(' ', start);
     if (end < 0) end = postfix.length();
     double number = 0;
@@ -330,7 +343,16 @@ static double guardedTrig(uint8_t op, double value, bool radians) {
 
 #ifndef ARDUINO
 int evaluatorRuns = 0;
+int compiledCallRuns = 0;
 #endif
+
+// Nested arguments may miss the cache while the VM still needs the
+// caller's postfix and instructions. Each instruction slot has two owners.
+struct ActiveCall {
+  const String* text;
+  ActiveCall* previous;
+};
+static ActiveCall* activeCall;
 
 static void pushStringCall(const String& postfix, int& cursor) {
   const int open = postfix.indexOf('(', cursor + 1);
@@ -342,8 +364,11 @@ static void pushStringCall(const String& postfix, int& cursor) {
   cursor = open;
   const int outerBase = evalBase;
   evalBase = evalStackPtr;
+  ActiveCall frame{&postfix, activeCall};
+  activeCall = &frame;
   const double result = definedFunction(name) ? invokeFunction(name,postfix,cursor) :
       numericStringCall(name, postfix, cursor);
+  activeCall = frame.previous;
   evalStackPtr = evalBase;
   evalBase = outerBase;
   if (runtimeFailed) return;
@@ -379,6 +404,14 @@ static double VM_HOT evaluate(const CompiledExpr* compiled, const String* postfi
     }
     const PostfixToken& t = compiled ? compiled->tokens[cursor++] : token;
     switch (t.type) {
+      case PT_CALL: {
+#ifndef ARDUINO
+        ++compiledCallRuns;
+#endif
+        int offset = static_cast<int>(compiled->literals[literal++]);
+        pushStringCall(*postfix, offset);
+        break;
+      }
       case PT_NUMBER: epush(compiled ? compiled->literals[literal++] : number); break;
       case PT_PI: epush(PI_CONST); break;
       case PT_E: epush(E_CONST); break;
@@ -626,7 +659,7 @@ static double BASIC_HOT evaluateSlot(int idx, bool isRad) {
     return calculator.evaluatePostfix(exprCache[idx].postfix, isRad);
   }
   if (ce.op != NumericOp::General && !evalBase) return arithmetic(ce);
-  if (!ce.constant) return evaluate(&ce, nullptr, isRad);
+  if (!ce.constant) return evaluate(&ce, &exprCache[idx].postfix, isRad);
   double& result = ce.literals[MAX_POSTFIX_TOKENS / 2 - 1];
   if (ce.resultReady && ce.resultRadians == isRad) return result;
   const double value = evaluate(&ce, nullptr, isRad);
@@ -657,12 +690,15 @@ static double evaluateNumeric(const String& expr, bool isRad) {
     if (programState != RUNNING || !precompiledPostfix(expr,postfix))
       postfix = calculator.toPostfix(expr, &dynamic);
     if (runtimeFailed) return NAN;
-    if (dynamic) {
-#ifdef YAZEKA_PROFILE
-      ++profileDynamic;
-#endif
-      return calculator.evaluatePostfix(postfix, isRad);
+    // Stream only a miss that would evict a live caller.
+    for (auto frame = activeCall; frame; frame = frame->previous) {
+      for (int owner = idx % MAX_COMPILED_EXPR; owner < MAX_EXPR_CACHE; owner += MAX_COMPILED_EXPR)
+        if (frame->text == &exprCache[owner].postfix)
+          return calculator.evaluatePostfix(postfix, isRad);
     }
+#ifdef YAZEKA_PROFILE
+    if (dynamic) ++profileDynamic;
+#endif
 #ifdef YAZEKA_PROFILE
     ++profileMisses;
 #endif

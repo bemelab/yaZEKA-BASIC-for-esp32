@@ -1,5 +1,7 @@
 #include "Language.h"
 #include "Console.h"
+#include "Expressions.h"
+#include "Calculator.h"
 #include "Variables.h"
 #include "Execution.h"
 #include <cassert>
@@ -17,6 +19,30 @@ static void runListing() {
 }
 
 void languageChecks() {
+  newProgram();
+  extern int compiledCallRuns;
+  const int beforeCalls = compiledCallRuns;
+  setStringValue("S$", "a b");
+  assert(evalExprFast("2+LEN(S$)*3", true) == 11);
+  assert(exprCacheCount == 1);
+  setStringValue("S$", "abcde");
+  assert(evalExprFast("2+LEN(S$)*3", true) == 17);
+  assert(exprCacheCount == 1);
+  assert(compiledCallRuns == beforeCalls + 2);
+  assert(evalExprFast("LEN(\") (\")+VAL(\"12\")+ASC(\"A\")", true) == 80);
+  assert(evalExprFast("INSTR(\"hello world\",\"world\")", true) == 7);
+  for (int i = 1; i <= 130; ++i) {
+    String expr = String("LEN(LEFT$(S$,2))+") + String(i);
+    assert(evalExprFast(expr, true) == i + 2);
+  }
+  assert(evalExprFast("2+LEN(S$)*3", true) == 17);
+  String longExpr("LEN(S$)");
+  for (int i = 0; i < 40; ++i) longExpr += "+1";
+  assert(evalExprFast(longExpr, true) == 45);
+  setStringValue("S$", "a");
+  assert(evalExprFast(longExpr, true) == 41);
+
+
   newProgram();
   storeLine("10 X=99:DEF FNSQ(X)=X*X");
   storeLine("20 READ A,B$:RESTORE 80:READ C");

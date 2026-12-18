@@ -154,6 +154,10 @@ At 4f1485a6, removing editor text after compilation in test/host/language.cpp fa
 
 At 0439dc5, warm 1000! took 6094 ms twice vs 3684 ms on 698055b. Moving eight frequently used functions into IRAM reduced this to 3595 ms at a cost of 2732 free heap bytes. The exact original slowdown mechanism is unconfirmed. See test/benchmark/README.md. Both firmware profiles built and verify.cmd passed. On esp32dev, the 448-line algorithm suite matched all 148 output lines. A verified one-line patch on 1000 rows changed free heap from 232896 to 232900 bytes but reduced the largest block from 110580 to 86004 bytes. Monitor repeated patches for fragmentation. Restored CRC32 7EB79A50.
 
+## 125 · Compile dynamic numeric calls
+
+At e63810a, test/host/language.cpp failed at exprCacheCount == 1 after evaluating 2+LEN(S$)*3. Dynamic calls bypassed the expression cache by design. This enhancement adds PT_CALL with an offset into owned postfix text, evaluates arguments on every invocation and protects live callers against eviction. Arguments still use the existing runtime parsers. Long expressions retain streaming fallback. The new tests check instruction execution, changing values, nested calls, quoted parentheses, eviction and fallback. verify.cmd and 13032 differential cases passed. See test/benchmark/README.md for separate hardware results.
+
 ## New entry template
 
 - ID and classification

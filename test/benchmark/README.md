@@ -110,3 +110,14 @@ Same board, program, timer boundaries and cold/warm procedure as above. All time
 The 6094 ms result repeated before the change. The IRAM column is one paired run. With the listing loaded before RUN, free heap fell from 311764 to 309032 bytes. The final ELF uses 64987 bytes in .iram0.text. Recheck performance and heap after layout or toolchain changes.
 
 On the intermediate 1f99e67 build, a shortened hour.bas run completed 118 blocks of 50000 iterations in 241502 ms. Every checksum was 1250025000. Free heap was 313908 bytes before and 313700 bytes with variables still live at the end. The largest block stayed at 110580 bytes. The full hour and peak heap measurements remain pending.
+
+## Dynamic calls on ESP32-WROOM-32D (#125, 2026-12-18)
+
+[Dynamic call loop](../../test%20progs/programs/dynamic_calls.bas) ran 1000 iterations per trial on COMx. Dragut 4.3.0 protocol1.Transfer (ecddd19) used a Python serial adapter to upload the three-character version, patch row 20 to ABCD and verify the full listing. No GUI interaction was tested. Each of six results was 81000.
+
+| Firmware | Run 1 ms | Run 2 ms | Run 3 ms |
+|---|---:|---:|---:|
+| 916ce57 | 1820 | 1823 | 1823 |
+| PT_CALL | 203 | 198 | 198 |
+
+The median speedup was 9.21x for this loop. The original listing was restored and verified (7EB79A50). Cold and warm factorial runs on PT_CALL were 5/3, 38/35, 706/704 and 3569/3567 ms for 10, 100, 500 and 1000 respectively. Python verified every digit. The hour soak belongs to the previous firmware.

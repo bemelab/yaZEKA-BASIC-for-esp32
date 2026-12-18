@@ -158,6 +158,10 @@ At 0439dc5, warm 1000! took 6094 ms twice vs 3684 ms on 698055b. Moving eight fr
 
 At e63810a, test/host/language.cpp failed at exprCacheCount == 1 after evaluating 2+LEN(S$)*3. Dynamic calls bypassed the expression cache by design. This enhancement adds PT_CALL with an offset into owned postfix text, evaluates arguments on every invocation and protects live callers against eviction. Arguments still use the existing runtime parsers. Long expressions retain streaming fallback. The new tests check instruction execution, changing values, nested calls, quoted parentheses, eviction and fallback. verify.cmd and 13032 differential cases passed. See test/benchmark/README.md for separate hardware results.
 
+## 126 · Invalidate cached function calls on definition reset
+
+Confirmed at ac4d9d7. Run 10 DIM FNQ(2):FNQ(1)=73 and 20 DEF FNQ(X)=X+1:Y=FNQ(1), then add 30 END and enter Z=FNQ(1). The test/host/language.cpp assertion !runtimeFailed && getVariableValue("Z")==73 failed with Expected string expression. The edit discarded the definition but left the call instruction. resetFunctions now clears the expression cache only when definitions exist. The edit, redefinition, break and ordinary warm-cache checks passed with test/verify.cmd and the esp32dev build. No physical test of this change yet.
+
 ## New entry template
 
 - ID and classification

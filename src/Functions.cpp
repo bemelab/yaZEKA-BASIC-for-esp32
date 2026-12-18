@@ -12,6 +12,8 @@ static Definition functions[16];
 static int count, depth;
 
 void resetFunctions() {
+  // A cached FN call can become an array access when definitions disappear.
+  if (count) clearExprCache();
   while (count) functions[--count] = Definition{};
 }
 

@@ -152,6 +152,26 @@ void languageChecks() {
   runListing();
   assert(!runtimeFailed && getVariableValue("X")==42 && getVariableValue("Y")==10);
   newProgram();
+  // An edit removes DEF FN bindings. The same spelling resolves to an array again.
+  storeLine("10 DIM FNQ(2):FNQ(1)=73");
+  storeLine("20 DEF FNQ(X)=X+1:Y=FNQ(1)");
+  runListing();
+  assert(!runtimeFailed && getVariableValue("Y")==2);
+  storeLine("30 END");
+  processInput("Z=FNQ(1)");
+  assert(!runtimeFailed && getVariableValue("Z")==73);
+  defineFunction("FNQ(X)=X+9");
+  assert(!runtimeFailed);
+  processInput("Z=FNQ(1)");
+  assert(!runtimeFailed && getVariableValue("Z")==10);
+  breakProgram();
+  processInput("Z=FNQ(1)");
+  assert(!runtimeFailed && getVariableValue("Z")==73);
+  // Ordinary breaks must preserve the warm numeric cache.
+  const int warmCount = exprCacheCount;
+  breakProgram();
+  assert(warmCount > 0 && exprCacheCount == warmCount);
+  newProgram();
   storeLine("10 GOTO 30");
   storeLine("20 END");
   storeLine("30 GOSUB 20");

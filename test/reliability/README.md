@@ -55,3 +55,9 @@ Run from the project root on an idle, unprotected board with a nonempty saved li
 - In the [first trial](patch-first.csv), free heap went from 232908 to 232548 bytes. In the [repeat](patch-repeat.csv), free heap was 232916 at baseline and 232560 at both 100 and 200 changes. The largest block started at 110580 and ended at 81908 bytes in both trials. The second sequence showed no further endpoint loss. This does not exclude fragmentation with other workloads.
 - Run `python -u tools/hour_restore.py COMx` with echo enabled for the hour test. It sets PREC 6, saves the original listing under .pio and verifies it after restoration. Check for PASS, Restored and Port closed separately. A running test is not a pass.
 On 2026-12-17 the [916ce57 firmware soak](hour123.txt) passed all 1776 blocks (88800000 iterations in 3602274 ms). After NEW, free heap returned to 314276 bytes and the largest block remained 90100 bytes. The runner restored CRC32 7EB79A50 and closed COMx.
+
+## Dynamic calls on ESP32 (#129)
+
+Run python -u tools/dynamic_hour.py COMx --smoke from the project root for a short trial. Omit --smoke for 3601000 ms. Use an idle, unprotected board with echo on and a nonempty listing. The runner clears variables, sets PREC 0 and restores only the saved listing and echo state. Keep power and the serial connection available. The backup remains under .pio.
+
+Each block changes S$ across 32 lengths and calls FNC 50 times per length. Each term is J + 1 + I + 65 + 12. The expected sum is 192000. Log columns are block, sum, free bytes and elapsed host ms. HEAP records the largest block at phase boundaries. Check PASS, Restored and Port closed separately.

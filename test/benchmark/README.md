@@ -83,7 +83,7 @@ The compiler recognizes short numeric sequences and stores direct assignment hin
 
 ESP32 build totals are 49,252 bytes static RAM and 377,481 bytes flash (+8 and +3,060 from b0c075d). These timings are Windows host measurements. Board latency, peak heap and upload time remain to be measured.
 
-## ESP32-WROOM-32D hardware check · 17 December 2026
+## ESP32-WROOM-32D hardware check Â· 17 December 2026
 
 COMx, 9600 baud, [fast factorial](../../test%20progs/programs/factorial_fast.bas), CRC32 7EB79A50. The installed v1.21 build was measured before flashing 698055b. The original build revision was not exposed by INFO. Cold uses CLEAR then RUN. Warm uses BREAK then RUN with the same input. Each cell is a single device measurement in ms. Python verified all digits for all sixteen results. Printing and initial DIM were outside the timed loop.
 
@@ -132,4 +132,30 @@ ESP32 on COMx, 9600 baud. Five consecutive RUN commands per firmware on dynamic_
 | #130 only | 196, 190, 191, 191, 191 | 191 |
 | #130 and #132 | 91, 87, 86, 87, 86 | 87 |
 
-On the final firmware, 100!, 500! and 1000! cold/warm times were 36/33, 696/694 and 3542/3540 ms. All digits matched Python. Two 5535 ms smoke runs each verified 14400 calls. Free heap after NEW changed from 314532 to 314484 bytes in the first trial and remained at 314484 in the second. The largest block remained 110580 bytes at phase boundaries. The cause of the first 48-byte difference is unconfirmed. The earlier hour test predates these changes.
+On the final firmware, 100!, 500! and 1000! cold/warm times were 36/33, 696/694 and 3542/3540 ms. All digits matched Python. Two 5535 ms smoke runs each verified 14400 calls. Free heap after NEW changed from 314532 to 314484 bytes in the first trial and remained at 314484 in the second. The largest block remained 110580 bytes at phase boundaries. See the #133 investigation below. The earlier hour test predates these changes.
+
+## ESP32 instruction storage (#133)
+
+COMx, 64 rows with 1, 8 or 16 copies of A=1 separated by colons. After a 200-character REM payload and NEW the free heap was 314372 bytes. Each reset restored that value.
+
+| Instructions | Before, bytes used | Packed, bytes used | Bytes saved |
+|---:|---:|---:|---:|
+| 64 | 6764 | 6496 | 268 |
+| 512 | 24168 | 22112 | 2056 |
+| 1024 | 42600 | 38496 | 4104 |
+
+Heap deltas include allocator rounding. The 48-byte difference came from retained DEF FN storage. Run python test/host/function_heap.py COMx on a freshly booted, idle, echo-on board with a nonempty saved program. The test clears variables and restores the listing. After the fix all 12 resets returned to 314420 bytes.
+
+On 28b492b dynamic_calls.bas took 103, 99, 98, 99 and 99 ms versus a previous 87 ms median. Cold/warm factorial times were 37/34, 702/700 and 3556/3554 ms for 100, 500 and 1000. Every digit matched.
+
+## Statement profiling (#134)
+
+From the project root in an MSVC developer prompt, run the following commands.
+
+~~~bat
+if not exist .pio\bench mkdir .pio\bench
+cl /nologo /O2 /EHsc /std:c++17 /Itest\host /Iinclude /Fo.pio\bench\ /Fe.pio\bench\commands.exe test\benchmark\opcode_profile.cpp src\*.cpp
+.pio\bench\commands.exe
+~~~
+
+The [host measurements](commands134.csv) include the timer overhead. The driver checks the result on one discarded run and five measured runs per workload. Each line contains exactly one statement. Opcode 0 denotes an implicit assignment. The dynamic assignment took 17.923 ms for 50000 visits versus 3.545 ms for the indexed addition. These are Windows measurements. Do not infer ESP32 timings from them.

@@ -20,6 +20,14 @@ static void runListing() {
 
 void languageChecks() {
   newProgram();
+  extern int stringTermScans;
+  setStringValue("A$", "AB");
+  const int terms = stringTermScans;
+  assert(evalExprFast("LEN(A$)+ASC(A$)+VAL(\"12\")", true)==79);
+  setStringValue("A$", "XYZ");
+  assert(evalExprFast("LEN(A$)+ASC(A$)+VAL(\"12\")", true)==103);
+  assert(stringTermScans == terms);
+  newProgram();
   extern int argumentScans;
   defineFunction("FNC(X)=X+1");
   setStringValue("S$", "a,b");

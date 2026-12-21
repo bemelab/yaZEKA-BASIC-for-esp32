@@ -266,6 +266,13 @@ static void compilePostfix(const String& postfix, CompiledExpr& ce) {
       }
       // Invalid arity must still be diagnosed in execution order.
       if (postfix.charAt(close) != ')') return;
+      if (!layout.ends[1] && close > open + 2) {
+        const int first = open + 1;
+        if (postfix.charAt(first) == '"' && postfix.indexOf('"', first + 1) == close - 1)
+          layout.ends[2] = StringLiteral;
+        else if (postfix.charAt(close - 1) == '$' && isValidVarName(postfix.substring(first, close)))
+          layout.ends[2] = StringVariable;
+      }
       ce.tokens[ce.count++] = {PT_CALL, static_cast<int8_t>(open - start)};
       std::memcpy(&ce.literals[literalCount++], &layout, sizeof(layout));
       ce.constant = false;

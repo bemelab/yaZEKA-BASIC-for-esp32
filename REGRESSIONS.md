@@ -166,6 +166,10 @@ Confirmed at ac4d9d7. Run 10 DIM FNQ(2):FNQ(1)=73 and 20 DEF FNQ(X)=X+1:Y=FNQ(1)
 
 At f6be64b the new test/host/language.cpp assertion argumentScans == scans failed. Store the opening delimiter and up to three parameter ends in the existing eight-byte literal cell. Nested expressions still evaluate at runtime. Host tests, esp32dev build and 13032 differential cases passed. The ESP32 returned 81000 each time. Five runs took 191/186/186/186/186 ms before and 196/190/191/191/191 ms after. This isolated change reduced delimiter scans but cost 5 ms by median.
 
+## 132 · Specialize single string arguments
+
+At b73304a, stringTermScans == terms in test/host/language.cpp failed because each LEN, ASC and VAL called the general string parser. Compiled calls now mark simple quoted literals and variable names in an unused delimiter field. Values are read on each execution and nesting checks are retained. Complex arguments still use the general evaluator. The focused assertion, verify.cmd, esp32dev and 13032 differential cases passed. Device results for dynamic_calls.bas were 91/87/86/87/86 ms with checksum 81000 throughout.
+
 ## New entry template
 
 - ID and classification

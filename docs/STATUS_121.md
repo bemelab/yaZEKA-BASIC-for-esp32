@@ -1,6 +1,6 @@
 # yaZEKA BASIC 1.21 review
 
-18 December 2026. The review starts at ac4d9d7 and covers expression caching, function lifetime, error recovery and evidence from hardware. See the [regression register](../REGRESSIONS.md) and [benchmarks](../test/benchmark/README.md).
+Updated 21 December 2026. The review starts at ac4d9d7 and covers expression caching, function lifetime, error recovery and evidence from hardware. See the [regression register](../REGRESSIONS.md) and [benchmarks](../test/benchmark/README.md).
 
 ## Confirmed results
 
@@ -14,3 +14,13 @@
 
 - [x] 🟢 **130** Call instructions store argument boundaries in their existing literal slot. The VM evaluates nested expressions at runtime. See the [register](../REGRESSIONS.md) for the first timing comparison.
 - [x] 🟢 **131** On 21 December 2026, Dragut 4.3.0 (ecddd19) connected to COMx at 9600 baud from its offscreen Qt source window. The test clicked Connect, INFO/SIZE, CRC32, Download, Verify, Compare / Diff and Upload. Only confirmation dialogs and the settings location were automated. A one-line comment PATCH changed 7EB79A50 to 1FFDACCE. A second PATCH restored 7EB79A50. The downloaded 32 lines matched the original 678 bytes. The packaged EXE and protected mode were not exercised here.
+- [x] 🟢 **132** Simple string variables and literals in LEN, ASC and VAL use compiled operand tags. The dynamic loop median dropped from 186 to 87 ms. The Qt transfer test passed again on this firmware.
+
+## Next checks
+
+- [ ] 🔴 **133** Measure bytecode memory use and investigate the initial 48-byte heap change before changing cache sizes.
+- [ ] 🔴 **134** Profile the most expensive statements across representative programs.
+- [ ] 🔴 **135** Measure fragmentation during mixed program and string workloads.
+- [ ] 🔴 **136** Review error messages and preserve the first failing line.
+- [ ] 🔴 **137** Repeat the interpreter review and long-duration device test on the release candidate.
+- [ ] 🔴 **138** Reconcile the guide, hardware evidence and release notes.

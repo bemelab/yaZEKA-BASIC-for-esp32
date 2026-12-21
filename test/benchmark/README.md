@@ -121,3 +121,15 @@ On the intermediate 1f99e67 build, a shortened hour.bas run completed 118 blocks
 | PT_CALL | 203 | 198 | 198 |
 
 The median speedup was 9.21x for this loop. The original listing was restored and verified (7EB79A50). Cold and warm factorial runs on PT_CALL were 5/3, 38/35, 706/704 and 3569/3567 ms for 10, 100, 500 and 1000 respectively. Python verified every digit. The hour soak belongs to the previous firmware.
+
+## Argument boundaries and simple string operands (21 December 2026)
+
+ESP32 on COMx, 9600 baud. Five consecutive RUN commands per firmware on dynamic_calls.bas. All fifteen results were 81000.
+
+| Build | Times in ms | Median in ms |
+|---|---|---:|
+| Before #130 | 191, 186, 186, 186, 186 | 186 |
+| #130 only | 196, 190, 191, 191, 191 | 191 |
+| #130 and #132 | 91, 87, 86, 87, 86 | 87 |
+
+On the final firmware, 100!, 500! and 1000! cold/warm times were 36/33, 696/694 and 3542/3540 ms. All digits matched Python. Two 5535 ms smoke runs each verified 14400 calls. Free heap after NEW changed from 314532 to 314484 bytes in the first trial and remained at 314484 in the second. The largest block remained 110580 bytes at phase boundaries. The cause of the first 48-byte difference is unconfirmed. The earlier hour test predates these changes.

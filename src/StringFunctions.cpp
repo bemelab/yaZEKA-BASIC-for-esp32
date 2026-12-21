@@ -123,6 +123,7 @@ String strBIN(int n) {
 // parenthesis of the current call belongs to the caller.
 #ifndef ARDUINO
 int argumentScans = 0;
+int stringTermScans = 0;
 #endif
 
 int expressionSeparator(const String& text, int start, char delimiter, bool inCall) {
@@ -177,6 +178,9 @@ static int integerArg(const String& expr) {
 }
 
 static String stringTerm(String term) {
+#ifndef ARDUINO
+  ++stringTermScans;
+#endif
   term.trim();
   if (term.length() >= 2 && term.charAt(0) == '"' &&
       term.indexOf('"', 1) == (int)term.length() - 1) {
@@ -262,6 +266,29 @@ String evalStringExpr(String expr) {
 double numericStringCall(const String& name, const String& input, int& cursor, const uint16_t* ends) {
   CallDepth guard;
   if (runtimeFailed) return NAN;
+  if (ends && !ends[1] && ends[2] && name != "INSTR") {
+    CallDepth termDepth;
+    if (runtimeFailed) return NAN;
+    const bool literal = ends[2] == StringLiteral;
+    const int begin = cursor + 1 + literal;
+    const int length = ends[0] - literal - begin;
+    cursor = ends[0] + 1;
+    if (literal && length > MAX_STRING_LEN) {
+      runtimeError("String too long");
+      return NAN;
+    }
+    String value = input.substring(begin, begin + length);
+    if (value.length() != size_t(length)) {
+      runtimeError("Out of memory");
+      return NAN;
+    }
+    if (!literal) value = getStringValue(value);
+    if (name == "LEN") return strLEN(value);
+    if (name == "ASC") return strASC(value);
+    if (name == "VAL") return strVAL(value);
+    runtimeError("Invalid function arguments");
+    return NAN;
+  }
   String a[3];
   int n = arguments(input, cursor, a, ends);
   if (n == 1 && name != "INSTR") {

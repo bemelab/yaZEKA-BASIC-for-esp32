@@ -34,12 +34,12 @@ String strMID(String s, int start, int len = -1) {
 }
 
 // LEN(s$) - string length
-int strLEN(String s) {
+int strLEN(const String& s) {
   return s.length();
 }
 
 // ASC(s$) - ASCII code of first character
-int strASC(String s) {
+int strASC(const String& s) {
   if (s.length() == 0) return 0;
   return (unsigned char)s.charAt(0);
 }
@@ -282,10 +282,14 @@ double numericStringCall(const String& name, const String& input, int& cursor, c
       runtimeError("Out of memory");
       return NAN;
     }
-    if (!literal) value = getStringValue(value);
-    if (name == "LEN") return strLEN(value);
-    if (name == "ASC") return strASC(value);
-    if (name == "VAL") return strVAL(value);
+    // Read the current value in place. No reference survives this call.
+    int index = literal ? -1 : findVariable(value);
+    if (!literal && index < 0) index = getOrCreateVariable(value);
+    if (!literal && index < 0) return NAN;
+    const String& current = literal ? value : variables[index].strValue;
+    if (name == "LEN") return strLEN(current);
+    if (name == "ASC") return strASC(current);
+    if (name == "VAL") return strVAL(current);
     runtimeError("Invalid function arguments");
     return NAN;
   }

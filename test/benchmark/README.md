@@ -159,3 +159,16 @@ cl /nologo /O2 /EHsc /std:c++17 /Itest\host /Iinclude /Fo.pio\bench\ /Fe.pio\ben
 ~~~
 
 The [host measurements](commands134.csv) include the timer overhead. The driver checks the result on one discarded run and five measured runs per workload. Each line contains exactly one statement. Opcode 0 denotes an implicit assignment. The dynamic assignment took 17.923 ms for 50000 visits versus 3.545 ms for the indexed addition. These are Windows measurements. Do not infer ESP32 timings from them.
+
+## String reads on COMx (#135)
+
+Five consecutive runs of dynamic_calls.bas and [dynamic_long.bas](../../test%20progs/programs/dynamic_long.bas), with 4 and 250 characters respectively. Times in ms, checksums 81000 and 327000.
+
+| Characters | Before | Final |
+|---:|---|---|
+| 4 | 103, 99, 98, 99, 99 | 93, 89, 89, 88, 88 |
+| 250 | 205, 200, 199, 200, 200 | 94, 89, 89, 89, 88 |
+
+The first prototype always called getOrCreateVariable and took 381 ms by median. Moving two functions to IRAM did not help. The final version checks for an existing variable before entering the creation path. VAL still copies its argument for trimming.
+
+Ten upload/run/NEW cycles of [string_heap.bas](../../test%20progs/programs/string_heap.bas) returned 47625 each time. After warming the input buffer with a 300-character REM payload, free heap and largest block were 314308 and 110580 bytes at each reset, on both builds. This shows stable endpoints, not a measured reduction in peak fragmentation. Final factorial cold/warm results for 100, 500 and 1000 were 36/35, 704/701 and 3560/3558 ms. All digits matched.

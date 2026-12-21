@@ -30,6 +30,14 @@ void languageChecks() {
   assert(boundary.start == 511 && boundary.argument == 512 && boundary.end == 512);
   assert(boundary.limit == 512 && boundary.thenAt == 1000 && boundary.elseAt == 511 && boundary.branch);
   assert(offsetof(Instruction, op) <= 8);
+  extern int stringReadsByValue;
+  setStringValue("V$", String(std::string(250, 'A')));
+  const int copies = stringReadsByValue;
+  assert(evalExprFast("LEN(V$)+ASC(V$)", true) == 315);
+  setStringValue("V$", "");
+  assert(evalExprFast("LEN(V$)+ASC(V$)", true) == 0);
+  assert(stringReadsByValue == copies);
+  newProgram();
   extern int stringTermScans;
   setStringValue("A$", "AB");
   const int terms = stringTermScans;

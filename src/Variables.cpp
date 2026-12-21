@@ -160,7 +160,13 @@ void setVariableValue(String name, double value) {
 }
 
 // Get string variable value
+#ifndef ARDUINO
+int stringReadsByValue = 0;
+#endif
 String getStringValue(String name) {
+#ifndef ARDUINO
+  ++stringReadsByValue;
+#endif
   name.toUpperCase();
   int idx = findVariableFast(name);
   if (idx >= 0) return variables[idx].strValue;

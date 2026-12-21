@@ -178,6 +178,10 @@ At e35e8fa the new test/host/language.cpp offset assertion failed at 12 bytes. S
 
 At 6157b5b, test/host/function_heap.py on COMx found that increasing body lengths reduced free heap after NEW from 313652 to 312884 bytes across 16 definitions. Repeating the same sizes did not cause further loss. ESP32 String move assignment can reuse an existing buffer for an empty value. resetFunctions now releases each string explicitly. The full host suite and esp32dev build passed. After flashing, all 12 short and long trials returned to 314420 bytes. Two shortened dynamic runs returned to 314500 bytes instead of dropping 48 bytes. This addresses retained capacity in the function table only.
 
+## 135 · Avoid copying string variables for LEN and ASC
+
+At 71401c7, test/host/language.cpp failed stringReadsByValue == copies. The compiled path now reads the current string by reference, looks up an existing variable before creating it and checks for lookup failure. The long-to-empty transition, verify.cmd, esp32dev and 13032 differential runs passed. See test/benchmark/README.md for the long-string, heap and factorial checks on COMx.
+
 ## New entry template
 
 - ID and classification

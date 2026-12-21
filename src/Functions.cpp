@@ -57,13 +57,13 @@ void defineFunction(const String& definition) {
   clearExprCache();
 }
 
-double invokeFunction(const String& name, const String& text, int& cursor) {
+double invokeFunction(const String& name, const String& text, int& cursor, int argumentEnd) {
   Definition& f = functions[lookup(name)];
   if (depth >= 3 || f.active) {
     runtimeError("Function nesting limit");
     return 0;
   }
-  int end = expressionSeparator(text,cursor+1,',',true);
+  int end = argumentEnd >= 0 ? argumentEnd : expressionSeparator(text,cursor+1,',',true);
   if (runtimeFailed || text.charAt(end) != ')') {
     runtimeError("Expected one argument");
     return 0;

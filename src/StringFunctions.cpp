@@ -121,7 +121,14 @@ String strBIN(int n) {
 
 // Find a separator outside quoted text and nested calls. The closing
 // parenthesis of the current call belongs to the caller.
+#ifndef ARDUINO
+int argumentScans = 0;
+#endif
+
 int expressionSeparator(const String& text, int start, char delimiter, bool inCall) {
+#ifndef ARDUINO
+  if (inCall && delimiter == ',') ++argumentScans;
+#endif
   int depth = 0;
   bool quoted = false;
   for (int i = start; i < (int)text.length(); ++i) {
@@ -139,11 +146,11 @@ int expressionSeparator(const String& text, int start, char delimiter, bool inCa
   return text.length();
 }
 
-static int arguments(const String& text, int& cursor, String (&args)[3]) {
+static int arguments(const String& text, int& cursor, String (&args)[3], const uint16_t* ends = nullptr) {
   int count = 0;
   while (count < 3) {
     int start = ++cursor;
-    cursor = expressionSeparator(text, start, ',', true);
+    cursor = ends ? ends[count] : expressionSeparator(text, start, ',', true);
     if (runtimeFailed) return 0;
     args[count] = text.substring(start, cursor);
     args[count].trim();
@@ -252,11 +259,11 @@ String evalStringExpr(String expr) {
   return "";
 }
 
-double numericStringCall(const String& name, const String& input, int& cursor) {
+double numericStringCall(const String& name, const String& input, int& cursor, const uint16_t* ends) {
   CallDepth guard;
   if (runtimeFailed) return NAN;
   String a[3];
-  int n = arguments(input, cursor, a);
+  int n = arguments(input, cursor, a, ends);
   if (n == 1 && name != "INSTR") {
     String value = evalStringExpr(a[0]);
     if (name == "LEN") return strLEN(value);

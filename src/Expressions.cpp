@@ -1,4 +1,5 @@
 #include <cmath>
+#include <cstring>
 #include "Program.h"
 #include "Execution.h"
 #include "Precompile.h"
@@ -234,6 +235,13 @@ static NumericOp numericOp(const CompiledExpr& ce) {
   return NumericOp::General;
 }
 
+// Reuse one literal cell per call. Offsets refer to the owning postfix string.
+struct CallLayout {
+  uint16_t open;
+  uint16_t ends[3];
+};
+static_assert(sizeof(CallLayout) == sizeof(double), "Call layout must fit a literal");
+
 static void compilePostfix(const String& postfix, CompiledExpr& ce) {
   ce.compiled = false;
   ce.constant = true;
@@ -246,11 +254,20 @@ static void compilePostfix(const String& postfix, CompiledExpr& ce) {
       // A call is one operand, including spaces and nested parentheses.
       if (literalCount == MAX_POSTFIX_TOKENS / 2) return;
       const int open = postfix.indexOf('(', start + 1);
-      if (open < 0) return;
-      const int close = expressionSeparator(postfix, open + 1, '\0', true);
-      if (runtimeFailed) return;
-      ce.tokens[ce.count++].type = PT_CALL;
-      ce.literals[literalCount++] = start;
+      if (open < 0 || open - start > 127 || postfix.length() > UINT16_MAX) return;
+      CallLayout layout{};
+      layout.open = static_cast<uint16_t>(open);
+      int close = open;
+      for (auto& end : layout.ends) {
+        close = expressionSeparator(postfix, close + 1, ',', true);
+        if (runtimeFailed) return;
+        end = static_cast<uint16_t>(close);
+        if (postfix.charAt(close) == ')') break;
+      }
+      // Invalid arity must still be diagnosed in execution order.
+      if (postfix.charAt(close) != ')') return;
+      ce.tokens[ce.count++] = {PT_CALL, static_cast<int8_t>(open - start)};
+      std::memcpy(&ce.literals[literalCount++], &layout, sizeof(layout));
       ce.constant = false;
       start = close + 2;
       continue;
@@ -354,8 +371,8 @@ struct ActiveCall {
 };
 static ActiveCall* activeCall;
 
-static void pushStringCall(const String& postfix, int& cursor) {
-  const int open = postfix.indexOf('(', cursor + 1);
+static void pushStringCall(const String& postfix, int& cursor, const CallLayout* layout = nullptr) {
+  const int open = layout ? layout->open : postfix.indexOf('(', cursor + 1);
   if (open < 0) {
     runtimeError("Invalid string call");
     return;
@@ -366,8 +383,8 @@ static void pushStringCall(const String& postfix, int& cursor) {
   evalBase = evalStackPtr;
   ActiveCall frame{&postfix, activeCall};
   activeCall = &frame;
-  const double result = definedFunction(name) ? invokeFunction(name,postfix,cursor) :
-      numericStringCall(name, postfix, cursor);
+  const double result = definedFunction(name) ? invokeFunction(name,postfix,cursor,layout ? layout->ends[0] : -1) :
+      numericStringCall(name, postfix, cursor, layout ? layout->ends : nullptr);
   activeCall = frame.previous;
   evalStackPtr = evalBase;
   evalBase = outerBase;
@@ -408,8 +425,10 @@ static double VM_HOT evaluate(const CompiledExpr* compiled, const String* postfi
 #ifndef ARDUINO
         ++compiledCallRuns;
 #endif
-        int offset = static_cast<int>(compiled->literals[literal++]);
-        pushStringCall(*postfix, offset);
+        CallLayout layout;
+        std::memcpy(&layout, &compiled->literals[literal++], sizeof(layout));
+        int offset = layout.open - t.varIndex;
+        pushStringCall(*postfix, offset, &layout);
         break;
       }
       case PT_NUMBER: epush(compiled ? compiled->literals[literal++] : number); break;

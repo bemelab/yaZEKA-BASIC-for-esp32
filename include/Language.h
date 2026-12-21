@@ -14,5 +14,5 @@ void readData(const String& names);
 void resetFunctions();
 void defineFunction(const String& definition);
 bool definedFunction(const String& name);
-double invokeFunction(const String& name, const String& text, int& cursor);
+double invokeFunction(const String& name, const String& text, int& cursor, int argumentEnd = -1);
 double freeBytes();

@@ -20,6 +20,16 @@ static void runListing() {
 
 void languageChecks() {
   newProgram();
+  extern int argumentScans;
+  defineFunction("FNC(X)=X+1");
+  setStringValue("S$", "a,b");
+  const String mixed = "FNC(2)+INSTR(1,S$,\",\")+LEN(S$)+VAL(\"12\")+ASC(\"A\")";
+  assert(evalExprFast(mixed, true)==85);
+  const int scans = argumentScans;
+  setStringValue("S$", "abcd,b");
+  assert(evalExprFast(mixed, true)==91);
+  assert(argumentScans == scans);
+  newProgram();
   extern int compiledCallRuns;
   const int beforeCalls = compiledCallRuns;
   setStringValue("S$", "a b");

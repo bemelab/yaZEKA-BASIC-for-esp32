@@ -162,6 +162,10 @@ At e63810a, test/host/language.cpp failed at exprCacheCount == 1 after evaluatin
 
 Confirmed at ac4d9d7. Run 10 DIM FNQ(2):FNQ(1)=73 and 20 DEF FNQ(X)=X+1:Y=FNQ(1), then add 30 END and enter Z=FNQ(1). The test/host/language.cpp assertion !runtimeFailed && getVariableValue("Z")==73 failed with Expected string expression. The edit discarded the definition but left the call instruction. resetFunctions now clears the expression cache only when definitions exist. The edit, redefinition, break and ordinary warm-cache checks passed with test/verify.cmd and the esp32dev build. No physical test of this change yet.
 
+## 130 · Compile call argument boundaries
+
+At f6be64b the new test/host/language.cpp assertion argumentScans == scans failed. Store the opening delimiter and up to three parameter ends in the existing eight-byte literal cell. Nested expressions still evaluate at runtime. Host tests, esp32dev build and 13032 differential cases passed. The ESP32 returned 81000 each time. Five runs took 191/186/186/186/186 ms before and 196/190/191/191/191 ms after. This isolated change reduced delimiter scans but cost 5 ms by median.
+
 ## New entry template
 
 - ID and classification

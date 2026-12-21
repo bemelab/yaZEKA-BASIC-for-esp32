@@ -20,6 +20,16 @@ static void runListing() {
 
 void languageChecks() {
   newProgram();
+  // All offsets include the possible one-past-end position at byte 512.
+  Instruction boundary{};
+  boundary.start = 511;
+  boundary.end = boundary.argument = boundary.limit = MAX_INPUT_LENGTH;
+  boundary.thenAt = MAX_PROGRAM_LINES;
+  boundary.elseAt = 511;
+  boundary.branch = true;
+  assert(boundary.start == 511 && boundary.argument == 512 && boundary.end == 512);
+  assert(boundary.limit == 512 && boundary.thenAt == 1000 && boundary.elseAt == 511 && boundary.branch);
+  assert(offsetof(Instruction, op) <= 8);
   extern int stringTermScans;
   setStringValue("A$", "AB");
   const int terms = stringTermScans;

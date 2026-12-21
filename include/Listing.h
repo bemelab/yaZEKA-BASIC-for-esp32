@@ -4,13 +4,20 @@
 
 // Source spans are byte offsets. Preserve the original text for LIST and edits.
 struct Instruction {
-  uint16_t start, end, argument, limit;
+  // Six ten-bit offsets fit two words. These fields never go on the wire.
+  static_assert(MAX_INPUT_LENGTH <= 1023 && MAX_PROGRAM_LINES <= 1023,
+                "Widen instruction offsets before increasing these limits");
+  uint32_t start : 10, end : 10, argument : 10;
   // For literal jumps thenAt holds the linked destination plus one.
-  uint16_t thenAt, elseAt;
+  uint32_t limit : 10, thenAt : 10, elseAt : 10;
   uint8_t op;
   bool branch;
   String operand;  // Owned by the executable stream, independent of LIST.
 };
+
+#ifdef ARDUINO_ARCH_ESP32
+static_assert(sizeof(Instruction) <= sizeof(String) + 12, "Check ESP32 instruction layout");
+#endif
 
 struct SourceLine {
   String text;

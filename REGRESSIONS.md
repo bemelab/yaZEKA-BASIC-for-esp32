@@ -170,6 +170,10 @@ At f6be64b the new test/host/language.cpp assertion argumentScans == scans faile
 
 At b73304a, stringTermScans == terms in test/host/language.cpp failed because each LEN, ASC and VAL called the general string parser. Compiled calls now mark simple quoted literals and variable names in an unused delimiter field. Values are read on each execution and nesting checks are retained. Complex arguments still use the general evaluator. The focused assertion, verify.cmd, esp32dev and 13032 differential cases passed. Device results for dynamic_calls.bas were 91/87/86/87/86 ms with checksum 81000 throughout.
 
+## 133 · Reduce instruction metadata
+
+At e35e8fa the new test/host/language.cpp offset assertion failed at 12 bytes. Six ten-bit fields now occupy two 32-bit words. Tests cover 512-byte spans and destination 1000. Both maxima are guarded at compile time. verify.cmd, esp32dev and 13032 differential runs passed. On COMx, 64 rows of 16 assignments used 42600 bytes before and 38496 after, with 314372 free bytes after NEW in both trials. The measured gain includes allocator effects.
+
 ## New entry template
 
 - ID and classification

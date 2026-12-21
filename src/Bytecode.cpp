@@ -105,7 +105,7 @@ void executeBytecode(int start, int limit, bool branch) {
       return;
     }
     const int next = ins.end+1;
-    afterStatement = {pc, next < ins.limit ? next : -1, ins.limit, branch};
+    afterStatement = {pc, next < int(ins.limit) ? next : -1, int(ins.limit), branch};
     if (ins.thenAt && (ins.op == CMD_GOTO || ins.op == CMD_GOSUB)) {
       const int destination = ins.thenAt-1;
       if (ins.op == CMD_GOSUB) callSubroutine(destination);

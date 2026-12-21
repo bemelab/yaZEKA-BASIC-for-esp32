@@ -90,7 +90,7 @@ void extendedStatement(const Instruction& ins, const String& args) {
         if (value == until) return skipLoop(nullptr,true);
       }
       if (checkStackSpace(doTop,MAX_LOOP_DEPTH,"DO"))
-        doStack[++doTop] = {pc,ins.start,ins.limit,ins.branch};
+        doStack[++doTop] = {pc,int(ins.start),int(ins.limit),ins.branch};
       return;
     case CMD_LOOP: case CMD_UNTIL: return closeLoop(ins.op,args);
     case CMD_DATA: return;

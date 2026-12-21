@@ -12,9 +12,5 @@
 - [x] 🟢 **128** Forced a failed 173-character SPACE$ allocation inside LEN and DEF FN. The host reported Out of memory, preserved X=42 and R=19 and returned R=175 on retry without NEW. This covers the selected allocation site only.
 - [x] 🟢 **129** The [one-hour dynamic test](../test/reliability/hour129.txt) passed on d4b055b firmware. All 4712 blocks returned 192000 across 7539200 calls in 3601558 ms. After NEW the heap returned to 314504 free bytes with a largest block of 110580 bytes. The original listing was restored (CRC32 7EB79A50) and the port closed.
 
-## Next checks in priority order
-
-- [ ] 🔴 **130** Prototype argument compilation after those checks. Preserve late binding, quoted delimiters, left-to-right errors and fallback for long expressions. Compare against the same 81000 checksum before changing the default.
-- [ ] 🔴 **131** Verify the Dragut GUI on a real board. The earlier hardware test used the transfer module via a serial adapter.
-
-These open items are coverage gaps and planned changes. No additional failures are asserted.
+- [x] 🟢 **130** Call instructions store argument boundaries in their existing literal slot. The VM evaluates nested expressions at runtime. See the [register](../REGRESSIONS.md) for the first timing comparison.
+- [x] 🟢 **131** On 21 December 2026, Dragut 4.3.0 (ecddd19) connected to COMx at 9600 baud from its offscreen Qt source window. The test clicked Connect, INFO/SIZE, CRC32, Download, Verify, Compare / Diff and Upload. Only confirmation dialogs and the settings location were automated. A one-line comment PATCH changed 7EB79A50 to 1FFDACCE. A second PATCH restored 7EB79A50. The downloaded 32 lines matched the original 678 bytes. The packaged EXE and protected mode were not exercised here.

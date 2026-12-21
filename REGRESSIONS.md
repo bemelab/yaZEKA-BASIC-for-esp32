@@ -174,6 +174,10 @@ At b73304a, stringTermScans == terms in test/host/language.cpp failed because ea
 
 At e35e8fa the new test/host/language.cpp offset assertion failed at 12 bytes. Six ten-bit fields now occupy two 32-bit words. Tests cover 512-byte spans and destination 1000. Both maxima are guarded at compile time. verify.cmd, esp32dev and 13032 differential runs passed. On COMx, 64 rows of 16 assignments used 42600 bytes before and 38496 after, with 314372 free bytes after NEW in both trials. The measured gain includes allocator effects.
 
+## 133 · Release retained DEF FN text
+
+At 6157b5b, test/host/function_heap.py on COMx found that increasing body lengths reduced free heap after NEW from 313652 to 312884 bytes across 16 definitions. Repeating the same sizes did not cause further loss. ESP32 String move assignment can reuse an existing buffer for an empty value. resetFunctions now releases each string explicitly. The full host suite and esp32dev build passed. After flashing, all 12 short and long trials returned to 314420 bytes. Two shortened dynamic runs returned to 314500 bytes instead of dropping 48 bytes. This addresses retained capacity in the function table only.
+
 ## New entry template
 
 - ID and classification

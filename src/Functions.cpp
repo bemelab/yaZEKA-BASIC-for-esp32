@@ -14,7 +14,14 @@ static int count, depth;
 void resetFunctions() {
   // A cached FN call can become an array access when definitions disappear.
   if (count) clearExprCache();
-  while (count) functions[--count] = Definition{};
+  // ESP32 String move assignment may reuse the old buffer even for empty text.
+  while (count) {
+    Definition& f = functions[--count];
+    releaseText(f.name);
+    releaseText(f.parameter);
+    releaseText(f.body);
+    f.active = false;
+  }
 }
 
 static int lookup(const String& name) {

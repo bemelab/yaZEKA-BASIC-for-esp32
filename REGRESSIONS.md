@@ -182,6 +182,10 @@ At 6157b5b, test/host/function_heap.py on COMx found that increasing body length
 
 At 71401c7, test/host/language.cpp failed stringReadsByValue == copies. The compiled path now reads the current string by reference, looks up an existing variable before creating it and checks for lookup failure. The long-to-empty transition, verify.cmd, esp32dev and 13032 differential runs passed. See test/benchmark/README.md for the long-string, heap and factorial checks on COMx.
 
+## 136 · Reserve postfix extension banks (enhancement)
+
+At clean checkpoint 955e522, 2+3*4 already returned 14. Reserve 0xF0..0xFF without enabling any bank. All 87 base codes retain their order. The second byte holds either a signed index/offset or a future unsigned subopcode. test/host/language.cpp checks 0xEF, 0xF0, 0xFF, both field ranges and expression compatibility. test/verify.cmd passed before and after (host and esp32dev). No hardware tests.
+
 ## New entry template
 
 - ID and classification

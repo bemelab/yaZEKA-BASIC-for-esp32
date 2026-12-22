@@ -6,6 +6,7 @@
 #include "Arrays.h"
 #include "Language.h"
 #include "Expressions.h"
+#include "PostfixToken.h"
 #include "Calculator.h"
 #include "BasicConfig.h"
 #include "Variables.h"
@@ -39,14 +40,12 @@ enum PostfixTokenType : uint8_t {
   PT_LEN, PT_ASC, PT_VAL, PT_INSTR,
   // Array access
   PT_GET1, PT_GET2, PT_GET3, PT_INDEXED_VAR,
-  PT_NEG, PT_CALL
+  PT_NEG, PT_CALL,
+  PostfixBaseEnd  // Keep last. One past the last assigned base opcode.
 };
 
-// Single postfix token - optimized for size
-struct PostfixToken {
-  uint8_t type;
-  int8_t varIndex;    // For PT_VAR, PT_GET1/2/3 (cached variable/array index)
-};
+static_assert(PostfixBaseEnd <= PostfixBankStart, "Base opcode overlaps a reserved bank");
+static_assert(PT_NUMBER == 1 && PT_ADD == 5 && PT_CALL == 0x57, "Existing opcode changed");
 
 // Compiled expression (tokenized postfix)
 #define MAX_POSTFIX_TOKENS 32

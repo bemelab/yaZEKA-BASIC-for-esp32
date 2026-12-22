@@ -1,6 +1,7 @@
 #include "Language.h"
 #include "Console.h"
 #include "Expressions.h"
+#include "PostfixToken.h"
 #include "Calculator.h"
 #include "Variables.h"
 #include "Execution.h"
@@ -19,6 +20,14 @@ static void runListing() {
 }
 
 void languageChecks() {
+  newProgram();
+  static_assert(!isPostfixBank(0xEF) && isPostfixBank(0xF0) && isPostfixBank(0xFF));
+  PostfixToken token{2, {-1}};
+  assert(token.varIndex == -1);
+  token.type = 0xFF;
+  token.subOpcode = 255;
+  assert(isPostfixBank(token.type) && token.subOpcode == 255);
+  assert(evalExprFast("2+3*4", true) == 14);
   newProgram();
   // All offsets include the possible one-past-end position at byte 512.
   Instruction boundary{};

@@ -1,6 +1,6 @@
 # Daragut serial transfer · protocol 1
 
-yaZEKA BASIC 1.21 development build, 9600 baud, 8N1. Use an idle console. Do not reset the board or toggle DTR/RTS. A reset can erase the RAM listing before backup. Connect only when the interpreter is idle and no INPUT is pending. Do not share a port between clients.
+yaZEKA BASIC 1.21 development build, 115200 baud by default, 8N1. Use an idle console. Do not reset the board or toggle DTR/RTS. A reset can erase the RAM listing before backup. Connect only when the interpreter is idle and no INPUT is pending. Do not share a port between clients.
 
 ## Dialogue
 
@@ -91,3 +91,21 @@ Send deletions first as `@<CRC> <number>` with the CRC of the decimal line numbe
 ## Console availability
 
 Send one raw ENQ byte (0x05) without a line ending while no request is outstanding. The public reply is STX (0x02), ASCII YZ1, a space, one of READY, RUNNING, INPUT or BUSY, and ETX (0x03). There is no newline. No command, echo change or login is involved. BUSY includes an incomplete command and an active upload. A status sample is not an authorization or a guarantee that the next command will succeed. Earlier firmware ignores ENQ. Do not substitute a printable query or blank line while waiting for input.
+
+## Baud synchronization (#139)
+
+At boot use the saved UART speed or 115200. Use transfer.py --baud for other
+speeds. Send a single NUL with no line ending to query the current speed.
+The framed reply is STX YZB <rate> <state> ETX (single spaces inside, no
+space next to STX or ETX). State follows the ENQ rules. Require a matching
+rate before sending commands. Probing another device or using the wrong
+speed can produce unintended bytes. Use only on the dedicated console.
+
+At READY send BAUD <rate> with CR only, signed as usual on protected builds.
+Allowed rates are 9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600.
+After STX YZB SWITCH <rate> ETX at the old speed, change speed without
+reopening the port. Within 2 seconds send 06 hex (volatile) or 07 hex
+(persist in NVS). STX YZB OK <rate> ETX replaces Ready. UNSAVED instead
+of OK means the active rate changed but persistence failed. No confirmation
+returns the live UART to 9600 without overwriting the previous boot setting.
+If the final reply is lost, rediscover the rate before sending more data.

@@ -227,6 +227,56 @@ static void disassemble() {
   Serial.println("END DISASM");
 }
 
+#ifdef ARDUINO_ARCH_ESP32
+#include <Preferences.h>
+#endif
+
+static const unsigned long rates[] = {9600,19200,38400,57600,115200,230400,460800,921600};
+static unsigned long activeRate = 115200;
+static uint32_t switchedAt;
+static bool switching;
+
+unsigned long consoleBaud() {
+#ifdef ARDUINO_ARCH_ESP32
+  Preferences prefs;
+  if (prefs.begin("yazeka-uart", true)) {
+    unsigned long saved = prefs.getULong("baud", 115200);
+    prefs.end();
+    for (auto rate : rates) if (saved == rate) activeRate = saved;
+  }
+#endif
+  return activeRate;
+}
+
+static void setRate(unsigned long rate) {
+#ifdef ARDUINO_ARCH_ESP32
+  Serial.flush();
+  Serial.updateBaudRate(rate);
+#endif
+  activeRate = rate;
+}
+
+static bool saveRate() {
+#ifdef ARDUINO_ARCH_ESP32
+  Preferences prefs;
+  if (!prefs.begin("yazeka-uart", false)) return false;
+  bool ok = prefs.getULong("baud", 0) == activeRate ||
+            prefs.putULong("baud", activeRate) == sizeof(activeRate);
+  prefs.end();
+  return ok;
+#else
+  return true;
+#endif
+}
+
+static void baudReply(const char *result, unsigned long rate) {
+  Serial.print("\x02YZB ");
+  Serial.print(result);
+  Serial.print(" ");
+  Serial.print(rate);
+  Serial.print("\x03");
+}
+
 void processInput(String input) {
   const bool previousFailure = runtimeFailed;
   runtimeFailed = false;
@@ -244,6 +294,21 @@ void processInput(String input) {
   }
   if (input.length() > MAX_INPUT_LENGTH) {
     Serial.println("Input line too long");
+    return;
+  }
+  if (programState == IDLE && input.startsWith("BAUD ")) {
+    for (auto rate : rates) {
+      char command[24];
+      std::snprintf(command, sizeof(command), "BAUD %lu", rate);
+      if (input == command) {
+        baudReply("SWITCH", rate);
+        setRate(rate);
+        switchedAt = millis();
+        switching = true;
+        return;
+      }
+    }
+    Serial.println("Invalid baud rate");
     return;
   }
   if (input.equalsIgnoreCase("BREAK")) {
@@ -307,20 +372,36 @@ void processInput(String input) {
 }
 
 void pollSerial() {
+  if (switching && (uint32_t)(millis() - switchedAt) >= 2000) {
+    switching = false;
+    setRate(9600);
+  }
 #ifdef YAZEKA_AUTH
   expireAuthentication();
 #endif
   if (uploading()) expireTransfer();
   if (Serial.available() > 0) {
     char c = Serial.read();
+    // Ignore line endings and all other traffic until confirmed at the new rate.
+    if (switching) {
+      if (c == '\x06' || c == '\x07') {
+        switching = false;
+        baudReply(c == '\x07' && !saveRate() ? "UNSAVED" : "OK", activeRate);
+      }
+      return;
+    }
     // Public ENQ reports only console availability. No echo, line terminator,
     // command dispatch or changes to pending input, CRLF pairing or login.
-    if (c == '\x05') {
+    if (c == '\x05' || c == 0) {
       const char* state = uploading() || discardReason ? "BUSY" :
                           programState == AWAIT_INPUT ? "INPUT" :
                           programState == RUNNING ? "RUNNING" :
                           inputBuffer.length() ? "BUSY" : "READY";
-      Serial.print("\x02YZ1 ");
+      if (!c) {
+        Serial.print("\x02YZB ");
+        Serial.print(activeRate);
+        Serial.print(" ");
+      } else Serial.print("\x02YZ1 ");
       Serial.print(state);
       Serial.print("\x03");
       return;
@@ -347,6 +428,7 @@ void pollSerial() {
 
       processInput(inputBuffer);
       inputBuffer = "";
+      if (switching) return;
 
       if (programState == IDLE) {
         Serial.println("Ready.");

@@ -6,3 +6,4 @@ void printNumber(double value);
 void processInput(String input);
 
 void pollSerial();
+unsigned long consoleBaud();

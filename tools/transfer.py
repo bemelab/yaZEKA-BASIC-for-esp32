@@ -129,13 +129,14 @@ def save_new(path, data):
 def main():
     import serial
     parser = argparse.ArgumentParser()
+    parser.add_argument("--baud", type=int, default=115200, choices=(9600,19200,38400,57600,115200,230400,460800,921600))
     parser.add_argument("--key", type=Path, help="LocalAuthKey.h for a protected device")
     parser.add_argument("port")
     parser.add_argument("action", choices=["upload", "download", "verify", "diff"])
     parser.add_argument("path", type=Path)
     args = parser.parse_args()
     local = None if args.action == "download" else canonical(args.path.read_bytes())
-    device = serial.Serial(None, 9600, timeout=5, write_timeout=5)
+    device = serial.Serial(None, args.baud, timeout=5, write_timeout=5)
     device.dtr = device.rts = False
     device.port = args.port
     device.open()

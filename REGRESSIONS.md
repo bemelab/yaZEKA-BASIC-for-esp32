@@ -194,6 +194,12 @@ Starting at clean 9e24c2c, test/host/language.cpp failed the assertion that the 
 
 At clean ec4df59, test/host/language.cpp failed the expected framed READY reply because ENQ was ignored. ENQ now reports READY, RUNNING, INPUT or BUSY without submitting a line. The test sends ENQ between the digits of 42 during INPUT, checks partial command preservation and verifies recovery. Full host tests and esp32dev passed via test/verify.cmd. On COM15, the restored 32-line program matched the backup byte for byte (CRC32 7EB79A50). Dragut 4.5.2 detected READY automatically, enabled Upload and downloaded the same listing.
 
+## 139 - Live serial baud negotiation (enhancement)
+
+At clean 1752e1c, test/host/language.cpp:93 failed the expected YZB 115200 READY assertion on NUL. The default is now 115200. Confirmation is required within two seconds or the session falls back to 9600. Tests cover handshake, timeout, invalid speeds and INPUT. Host suite and esp32dev passed test/verify.cmd. Dragut passed 30 tests with the rebuilt bridge.
+
+Hardware: COM15 backup and restored upload matched 32 lines (CRC32 7EB79A50). Dragut detected 115200 from 9600, downloaded the same listing at every supported speed, recovered to 9600 after a suppressed confirmation and disassembled 38 commands at 115200. NVS persistence across power cycles was not tested.
+
 ## New entry template
 
 - ID and classification

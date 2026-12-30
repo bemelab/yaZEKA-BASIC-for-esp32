@@ -80,6 +80,23 @@ void languageChecks() {
       std::cout.rdbuf(saved);
       assert(out.str() == std::string("\x02YZ1 ") + state + "\x03");
     };
+    auto wire = [](const char *bytes) {
+      std::ostringstream out;
+      auto saved = std::cout.rdbuf(out.rdbuf());
+      do {
+        Serial.incoming = std::string(1, *bytes);
+        pollSerial();
+      } while (*bytes && *++bytes);
+      std::cout.rdbuf(saved);
+      return out.str();
+    };
+    assert(wire("") == "\x02YZB 115200 READY\x03");
+    assert(wire("BAUD 9600\r").find("\x02YZB SWITCH 9600\x03") != std::string::npos);
+    assert(wire("\x06") == "\x02YZB OK 9600\x03");
+    assert(wire("BAUD 921600\r").find("SWITCH") != std::string::npos);
+    testTimeOffset += 2100;
+    assert(wire("") == "\x02YZB 9600 READY\x03");
+    assert(wire("BAUD 123\r").find("Invalid baud") != std::string::npos);
     probe("READY");
     storeLine("10 INPUT \"N=\";N");
     storeLine("20 END");
@@ -88,6 +105,7 @@ void languageChecks() {
     executeNextBasicLine();
     assert(programState == AWAIT_INPUT);
     probe("INPUT");
+    assert(wire("") == "\x02YZB 9600 INPUT\x03");
     Serial.incoming = "4";
     pollSerial();
     probe("INPUT");

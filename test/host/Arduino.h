@@ -12,7 +12,8 @@
 #define isDigit isdigit
 #define isPrintable isprint
 #define F(x) x
-inline long millis() { return clock(); }
+inline long testTimeOffset = 0;
+inline long millis() { return clock() + testTimeOffset; }
 inline unsigned esp_random() { return 123; }
 inline unsigned seedCalls = 0;
 inline void randomSeed(unsigned n) { ++seedCalls; srand(n); }

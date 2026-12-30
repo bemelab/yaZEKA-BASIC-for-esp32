@@ -8,7 +8,7 @@ A BASIC interpreter for the ESP32 that you program over the serial port: type nu
 
 ## First steps
 
-Build and upload with [PlatformIO](https://platformio.org/) (environment `esp32dev`), open the serial port at 9600 baud, 8N1, and wait for `Ready.`:
+Build and upload with [PlatformIO](https://platformio.org/) (environment `esp32dev`), open the serial port at 115200 baud (or the saved speed), 8N1, and wait for `Ready.`:
 
 ```basic
 NEW

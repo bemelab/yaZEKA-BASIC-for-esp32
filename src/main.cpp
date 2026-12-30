@@ -9,7 +9,10 @@
 #include "Program.h"
 
 void setup() {
-  Serial.begin(9600);
+#ifdef ARDUINO_ARCH_ESP32
+  Serial.setRxBufferSize(2048);
+#endif
+  Serial.begin(consoleBaud());
   while (!Serial) { ; }
 
   randomSeed(esp_random());

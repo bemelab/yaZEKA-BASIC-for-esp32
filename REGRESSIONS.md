@@ -190,6 +190,10 @@ At clean checkpoint 955e522, 2+3*4 already returned 14. Reserve 0xF0..0xFF witho
 
 Starting at clean 9e24c2c, test/host/language.cpp failed the assertion that the response contained "10 12 LET A=2+3*4". The standalone idle DISASM request now reads existing instructions and expression cache entries without evaluating, linking or changing the listing. Tests cover multiple statements, both IF branches, no variable creation, preserved cache and STOP/CONT. test/verify.cmd passed the focused check, full host suite and esp32dev build. The Windows console bridge also passed the Dragut integration test. No physical board was accessed.
 
+## 138 · Non-executing serial status probe (enhancement)
+
+At clean ec4df59, test/host/language.cpp failed the expected framed READY reply because ENQ was ignored. ENQ now reports READY, RUNNING, INPUT or BUSY without submitting a line. The test sends ENQ between the digits of 42 during INPUT, checks partial command preservation and verifies recovery. Full host tests and esp32dev passed via test/verify.cmd. On COM15, the restored 32-line program matched the backup byte for byte (CRC32 7EB79A50). Dragut 4.5.2 detected READY automatically, enabled Upload and downloaded the same listing.
+
 ## New entry template
 
 - ID and classification

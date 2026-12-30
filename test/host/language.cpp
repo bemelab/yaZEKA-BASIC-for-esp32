@@ -71,6 +71,40 @@ void languageChecks() {
     assert(!paused && getVariableValue("X") == 2);
     newProgram();
   }
+  {
+    auto probe = [](const char* state) {
+      std::ostringstream out;
+      auto saved = std::cout.rdbuf(out.rdbuf());
+      Serial.incoming = "\x05";
+      pollSerial();
+      std::cout.rdbuf(saved);
+      assert(out.str() == std::string("\x02YZ1 ") + state + "\x03");
+    };
+    probe("READY");
+    storeLine("10 INPUT \"N=\";N");
+    storeLine("20 END");
+    startProgram();
+    probe("RUNNING");
+    executeNextBasicLine();
+    assert(programState == AWAIT_INPUT);
+    probe("INPUT");
+    Serial.incoming = "4";
+    pollSerial();
+    probe("INPUT");
+    Serial.incoming = "2\r";
+    while (Serial.available()) pollSerial();
+    finish();
+    probe("READY");
+    assert(getVariableValue("N") == 42);
+    Serial.incoming = "5";
+    pollSerial();
+    probe("BUSY");
+    Serial.incoming = "0 END\r";
+    while (Serial.available()) pollSerial();
+    assert(programSize == 3 && lineNumbers[2] == 50);
+    probe("READY");
+    newProgram();
+  }
   // All offsets include the possible one-past-end position at byte 512.
   Instruction boundary{};
   boundary.start = 511;

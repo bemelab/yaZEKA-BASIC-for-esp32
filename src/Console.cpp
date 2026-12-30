@@ -313,6 +313,18 @@ void pollSerial() {
   if (uploading()) expireTransfer();
   if (Serial.available() > 0) {
     char c = Serial.read();
+    // Public ENQ reports only console availability. No echo, line terminator,
+    // command dispatch or changes to pending input, CRLF pairing or login.
+    if (c == '\x05') {
+      const char* state = uploading() || discardReason ? "BUSY" :
+                          programState == AWAIT_INPUT ? "INPUT" :
+                          programState == RUNNING ? "RUNNING" :
+                          inputBuffer.length() ? "BUSY" : "READY";
+      Serial.print("\x02YZ1 ");
+      Serial.print(state);
+      Serial.print("\x03");
+      return;
+    }
     // RUN may reach INPUT between CR and LF. Consume the pair only once.
     static bool previousCR = false;
     bool pairedLF = previousCR && c == '\n';

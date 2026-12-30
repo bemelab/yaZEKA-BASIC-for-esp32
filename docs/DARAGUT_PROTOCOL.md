@@ -87,3 +87,7 @@ Check for the separate PATCH token in INFO. The reference client downloads and b
 Send `UPLOAD PATCH <baseCRC> <newCRC>` using two eight-digit hex values. Wait for PATCH READY. NACK BASE means the device changed since the download. Obtain a new snapshot before attempting another edit. The board stages a copy, so peak memory still needs room for two listings.
 
 Send deletions first as `@<CRC> <number>` with the CRC of the decimal line number plus LF. Use ordinary numbered source frames for inserts and replacements. A duplicate frame has the same effect. Finish with UPLOAD END or UPLOAD ABORT. The device checks the complete target CRC before swapping listings. Existing clients can keep sending UPLOAD BEGIN.
+
+## Console availability
+
+Send one raw ENQ byte (0x05) without a line ending while no request is outstanding. The public reply is STX (0x02), ASCII YZ1, a space, one of READY, RUNNING, INPUT or BUSY, and ETX (0x03). There is no newline. No command, echo change or login is involved. BUSY includes an incomplete command and an active upload. A status sample is not an authorization or a guarantee that the next command will succeed. Earlier firmware ignores ENQ. Do not substitute a printable query or blank line while waiting for input.

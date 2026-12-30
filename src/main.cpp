@@ -1,5 +1,5 @@
 // yaZEKA BASIC for ESP32
-// Programmer: bemelab
+// Programmer: Dr.S
 // Recorded project start: 2026-02-06 14:59:08 UTC+03:00 (first Git commit, 4d0fc1f)
 
 #include "BasicConfig.h"

@@ -186,6 +186,10 @@ At 71401c7, test/host/language.cpp failed stringReadsByValue == copies. The comp
 
 At clean checkpoint 955e522, 2+3*4 already returned 14. Reserve 0xF0..0xFF without enabling any bank. All 87 base codes retain their order. The second byte holds either a signed index/offset or a future unsigned subopcode. test/host/language.cpp checks 0xEF, 0xF0, 0xFF, both field ranges and expression compatibility. test/verify.cmd passed before and after (host and esp32dev). No hardware tests.
 
+## 137 · Inspect compiled statements and existing postfix data (enhancement)
+
+Starting at clean 9e24c2c, test/host/language.cpp failed the assertion that the response contained "10 12 LET A=2+3*4". The standalone idle DISASM request now reads existing instructions and expression cache entries without evaluating, linking or changing the listing. Tests cover multiple statements, both IF branches, no variable creation, preserved cache and STOP/CONT. test/verify.cmd passed the focused check, full host suite and esp32dev build. The Windows console bridge also passed the Dragut integration test. No physical board was accessed.
+
 ## New entry template
 
 - ID and classification

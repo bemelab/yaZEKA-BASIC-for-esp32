@@ -29,6 +29,48 @@ void languageChecks() {
   assert(isPostfixBank(token.type) && token.subOpcode == 255);
   assert(evalExprFast("2+3*4", true) == 14);
   newProgram();
+  {
+    storeLine("10 LET A=2+3*4:PRINT A");
+    storeLine("20 IF A THEN 40 ELSE 30");
+    storeLine("30 END");
+    storeLine("40 END");
+    std::ostringstream capture;
+    auto saved = std::cout.rdbuf(capture.rdbuf());
+    const int before = exprCacheCount;
+    const int savedPc = pc;
+    processInput("disasm");
+    std::cout.rdbuf(saved);
+    const auto text = capture.str();
+    assert(text.find("10 12 LET A=2+3*4") != std::string::npos);
+    assert(text.find("10 06 PRINT A") != std::string::npos);
+    assert(text.find("20 0B IF A") != std::string::npos);
+    assert(text.find("20 08 GOTO 40") != std::string::npos);
+    assert(text.find("20 08 GOTO 30") != std::string::npos);
+    assert(exprCacheCount == before && programSize == 4 && pc == savedPc && programState == IDLE);
+    assert(findVariable("A") < 0);
+    assert(evalExprFast("2+3*4", true) == 14);
+    const int cached = exprCacheCount;
+    assert(cached > 0);
+    capture.str("");
+    saved = std::cout.rdbuf(capture.rdbuf());
+    processInput("DISASM");
+    std::cout.rdbuf(saved);
+    assert(capture.str().find("POSTFIX CACHE") != std::string::npos);
+    assert(capture.str().find(exprCache[0].postfix.c_str()) != std::string::npos);
+    assert(exprCacheCount == cached && findVariable("A") < 0);
+    storeLine("50 X=1:STOP:X=2");
+    storeLine("60 END");
+    processInput("DELETE 10-40");
+    runListing();
+    assert(paused);
+    const int suspended = pc;
+    processInput("DISASM");
+    assert(paused && pc == suspended);
+    processInput("CONT");
+    finish();
+    assert(!paused && getVariableValue("X") == 2);
+    newProgram();
+  }
   // All offsets include the possible one-past-end position at byte 512.
   Instruction boundary{};
   boundary.start = 511;

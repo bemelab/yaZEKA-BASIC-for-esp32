@@ -8,6 +8,7 @@
 #include "Program.h"
 #include "Commands.h"
 #include "Expressions.h"
+#include "Calculator.h"
 #include "Variables.h"
 #include "Arrays.h"
 #include "StringFunctions.h"
@@ -112,7 +113,7 @@ void executeImmediate(String line) {
 #endif
   } else if (command.equalsIgnoreCase("HELP")) {
     Serial.println("=== yaZEKA BASIC HELP ===");
-    Serial.println("Commands: RUN, LIST, NEW, BREAK, HELP, HEAP, FRE, VARS, CLEAR, CONT");
+    Serial.println("Commands: RUN, LIST, DISASM, NEW, BREAK, HELP, HEAP, FRE, VARS, CLEAR, CONT");
     Serial.println("Transfer: ECHO, INFO, SIZE, CRC32, VERIFY, UPLOAD");
     Serial.println("Editor: DELETE, RENUM, SAVE, LOAD");
     Serial.println("Program: STOP, DATA, READ, RESTORE, ON, DO, LOOP, UNTIL, DEF FN");
@@ -161,7 +162,73 @@ void executeImmediate(String line) {
 }
 
 // Handle transfer frames before splitting pasted BASIC commands.
+// Read only existing instructions and cache entries. Never link or evaluate here.
+static const char* opcodeName(uint8_t op) {
+  switch (op) {
+    case CMD_UNKNOWN: return "UNKNOWN";
+    case CMD_REM: return "REM";
+    case CMD_RAD: return "RAD";
+    case CMD_DEG: return "DEG";
+    case CMD_RANDOMIZE: return "RANDOMIZE";
+    case CMD_END: return "END";
+    case CMD_PRINT: return "PRINT";
+    case CMD_INPUT: return "INPUT";
+    case CMD_GOTO: return "GOTO";
+    case CMD_PREC: return "PREC";
+    case CMD_DIM: return "DIM";
+    case CMD_IF: return "IF";
+    case CMD_FOR: return "FOR";
+    case CMD_NEXT: return "NEXT";
+    case CMD_WHILE: return "WHILE";
+    case CMD_WEND: return "WEND";
+    case CMD_GOSUB: return "GOSUB";
+    case CMD_RETURN: return "RETURN";
+    case CMD_LET: return "LET";
+    case CMD_STOP: return "STOP";
+    case CMD_ON: return "ON";
+    case CMD_DO: return "DO";
+    case CMD_LOOP: return "LOOP";
+    case CMD_UNTIL: return "UNTIL";
+    case CMD_DATA: return "DATA";
+    case CMD_READ: return "READ";
+    case CMD_RESTORE: return "RESTORE";
+    case CMD_DEF: return "DEF";
+    default: return "?";
+  }
+}
+
+static void disassemble() {
+  Serial.println("DISASM 1");
+  Serial.println("LINE HEX COMMAND OPERAND");
+  for (int i = 0; i < listing.count; ++i) {
+    const SourceLine& row = listing[i];
+    for (unsigned j = 0; j < row.count; ++j) {
+      const Instruction& ins = row.code[j];
+      char prefix[32];
+      std::snprintf(prefix, sizeof(prefix), "%d %02X %s", row.number,
+                    unsigned(ins.op), opcodeName(ins.op));
+      Serial.print(prefix);
+      if (ins.operand.length()) {
+        Serial.print(" ");
+        Serial.print(ins.operand.c_str());
+      }
+      Serial.println();
+    }
+  }
+  Serial.println("POSTFIX CACHE");
+  for (int i = 0; i < exprCacheCount; ++i) {
+    Serial.print(i);
+    Serial.print(" INFIX ");
+    Serial.println(exprCache[i].infix.c_str());
+    Serial.print(i);
+    Serial.print(" POSTFIX ");
+    Serial.println(exprCache[i].postfix.c_str());
+  }
+  Serial.println("END DISASM");
+}
+
 void processInput(String input) {
+  const bool previousFailure = runtimeFailed;
   runtimeFailed = false;
 #ifdef YAZEKA_AUTH
   if (!authorizeInput(input)) return;
@@ -199,6 +266,12 @@ void processInput(String input) {
     if (runtimeFailed) return;
     programState = RUNNING;
     resumeAt(position);
+    return;
+  }
+  if (input.equalsIgnoreCase("DISASM")) {
+    runtimeFailed = previousFailure;
+    if (programState == IDLE) disassemble();
+    else Serial.println("DISASM requires an idle console");
     return;
   }
   if (!input.length() || transferCommand(input)) return;

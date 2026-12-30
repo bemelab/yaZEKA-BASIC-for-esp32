@@ -82,7 +82,8 @@ struct String : std::string {
       i += b.size();
     }
   }
-  double toDouble() const { return atof(c_str()); }
+  inline static int literalReads = 0;
+  double toDouble() const { ++literalReads; return atof(c_str()); }
   int toInt() const { return atoi(c_str()); }
 };
 inline struct Port {

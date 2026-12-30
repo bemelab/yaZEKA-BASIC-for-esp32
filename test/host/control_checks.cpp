@@ -58,12 +58,21 @@ void controlChecks() {
   assert(findVariable("A")<0 && findVariable("B")<0);
   String compiled;
   assert(precompiledPostfix("A*4+3",compiled) && compiled=="VAR_A 4 * 3 +");
-  assert(!precompiledPostfix("A*4-3",compiled));
+  const uint8_t* code = nullptr;
+  assert(precompiledPostfix("A*4+3",compiled,&code) && code);
+  assert(code[0]==5 && code[1]==2 && code[2]==4 && code[3]==5);
+  assert(code[4]==1 && code[13]==7 && code[14]==1 && code[23]==5);
+  uint8_t small[4] = {0,0,0,99};
+  assert(!encodeNumericPostfix(compiled,small,3) && small[3]==99);
+  assert(!precompiledPostfix("A*4-3",compiled,&code) && !code);
   for (int repeat=0; repeat<2; ++repeat) {
     clearRuntime();
+    if (repeat) setVariableValue("OTHER", 99);
+    String::literalReads = 0;
     startProgram();
     for (int i=0;i<5 && programState==RUNNING;++i) loop();
     assert(!runtimeFailed && getVariableValue("B")==11);
+    assert(String::literalReads == 0);
   }
   storeLine("20 B=A*4-3");
   startProgram();

@@ -5,19 +5,23 @@
 #include <new>
 
 namespace {
-// Optional program-local cache. Each record is two byte lengths, the exact
-// expression, and a null-terminated postfix string. Never store variable slots.
+// Record: three byte lengths, infix key, terminated postfix for DISASM and
+// optional numeric code. Symbol offsets remain valid across CLEAR and RUN.
 constexpr size_t capacity = 1536;
 std::unique_ptr<char[]> bank;
 size_t used;
 
-const char* lookup(const String& expr) {
+const char* lookup(const String& expr, const uint8_t** code = nullptr) {
+  if (code) *code = nullptr;
   for (size_t at=0; at<used;) {
     const size_t key = static_cast<unsigned char>(bank[at]);
     const size_t size = static_cast<unsigned char>(bank[at+1]);
-    const char* text = bank.get()+at+2;
-    if (expr.length()==key && !std::memcmp(text,expr.c_str(),key)) return text+key;
-    at += key+size+3;
+    const char* text = bank.get()+at+3;
+    if (expr.length()==key && !std::memcmp(text,expr.c_str(),key)) {
+      if (code && bank[at+2]) *code = reinterpret_cast<const uint8_t*>(text+key+size+1);
+      return text+key;
+    }
+    at += key+size+4+static_cast<uint8_t>(bank[at+2]);
   }
   return nullptr;
 }
@@ -33,16 +37,19 @@ void prepare(const String& source, int begin, int end) {
         (expr.charAt(i+1)=='N'||expr.charAt(i+1)=='n'))) return;
   }
   String postfix = calculator.toPostfix(expr,nullptr,true);
-  const size_t bytes = expr.length()+postfix.length()+3;
+  const size_t bytes = expr.length()+postfix.length()+4;
   if (!postfix.length() || postfix.length()>255 || used+bytes>capacity) return;
   if (!bank) bank.reset(new (std::nothrow) char[capacity]);
   if (!bank) return;
   char* out = bank.get()+used;
   out[0] = static_cast<char>(expr.length());
   out[1] = static_cast<char>(postfix.length());
-  std::memcpy(out+2,expr.c_str(),expr.length());
-  std::memcpy(out+2+expr.length(),postfix.c_str(),postfix.length()+1);
-  used += bytes;
+  size_t count = encodeNumericPostfix(postfix, reinterpret_cast<uint8_t*>(out+bytes),
+                                      capacity-used-bytes);
+  out[2] = static_cast<char>(count);
+  std::memcpy(out+3,expr.c_str(),expr.length());
+  std::memcpy(out+3+expr.length(),postfix.c_str(),postfix.length()+1);
+  used += bytes+count;
 }
 }
 
@@ -51,11 +58,13 @@ void resetPrecompiled() {
   used = 0;
 }
 
-bool precompiledPostfix(const String& expr, String& postfix) {
-  const char* hit = lookup(expr);
+bool precompiledPostfix(const String& expr, String& postfix, const uint8_t** code) {
+  const char* hit = lookup(expr,code);
   if (!hit) return false;
   postfix = hit;
-  return postfix.length()==std::strlen(hit);
+  if (postfix.length()==std::strlen(hit)) return true;
+  if (code) *code = nullptr;
+  return false;
 }
 
 void precompileLine(const SourceLine& row) {

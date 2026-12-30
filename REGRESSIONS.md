@@ -200,6 +200,24 @@ At clean 1752e1c, test/host/language.cpp:93 failed the expected YZB 115200 READY
 
 Hardware: COM15 backup and restored upload matched 32 lines (CRC32 7EB79A50). Dragut detected 115200 from 9600, downloaded the same listing at every supported speed, recovered to 9600 after a suppressed confirmation and disassembled 38 commands at 115200. NVS persistence across power cycles was not tested.
 
+## 140 - Precompile numeric postfix before RUN (enhancement)
+
+Starting at clean 101583e, test/host/control_checks.cpp:68 failed
+String::literalReads == 0 for A=2 followed by B=A*4+3. The VM already
+used numeric tokens, but the first evaluation parsed cached postfix text.
+The existing 1536-byte bank now also holds optional numeric instructions.
+Names bind after CLEAR. DISASM retains the original text. Long, dynamic
+or uncached expressions retain the normal compiler and streaming paths.
+The tradeoff is fewer distinct precompiled entries within the same budget.
+
+test/verify.cmd passed host tests and esp32dev. Host tests check opcode
+layout, bounded writes, shifted variable indices and no literal conversion
+at RUN. Windows MSVC /O2 timing for 100! lines 110 through 230 (10 groups
+of 301 cold/warm pairs per version, alternating versions, median of group
+medians) was 133/119 us before and 128/118 us after. Cold numeric text
+conversions fell from six to zero. Host timings do not predict ESP32 times.
+No hardware was used for these measurements.
+
 ## New entry template
 
 - ID and classification

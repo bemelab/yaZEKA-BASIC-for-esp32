@@ -1,4 +1,5 @@
 #include <utility>
+#include <cstring>
 #include "Program.h"
 #include "Variables.h"
 #include "Calculator.h"
@@ -128,6 +129,16 @@ int getOrCreateVariable(String name) {
   }
 
   return idx;
+}
+
+// Numeric postfix already contains uppercase names. Bind without making
+// temporary Strings or populating the interactive name cache.
+int findPostfixVariable(const char* uppercaseName, size_t length) {
+  for (int i = 0; i < variableCount; ++i) {
+    const auto& name = variables[i].name;
+    if (name.length() == length && !std::memcmp(name.c_str(), uppercaseName, length)) return i;
+  }
+  return -1;
 }
 
 // Get variable index (returns -1 if not found) - uses cache

@@ -25,6 +25,7 @@ extern Variable variables[MAX_VARIABLES];
 bool isValidVarName(const String& name);
 int getOrCreateVariable(String name);
 int findVariable(String name);
+int findPostfixVariable(const char* uppercaseName, size_t length);
 double getVariableValue(String name);
 void setVariableValue(String name, double value);
 String getStringValue(String name);

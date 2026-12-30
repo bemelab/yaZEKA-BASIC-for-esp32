@@ -145,7 +145,7 @@ bool isRadiansMode = true;
 // FAST TOKENIZED POSTFIX EVALUATOR
 // =================================================================
 // Both cached and streamed instructions use the same token decoder.
-static void decodeToken(const String& t, PostfixToken& tok, double& number, bool compiling = false) {
+static void decodeToken(const String& t, PostfixToken& tok, double& number, bool compiling = false, bool preparing = false) {
   // Check for number
   if (isDigit(t.charAt(0)) || t.charAt(0) == '.' ||
       (t.charAt(0) == '-' && t.length() > 1 && (isDigit(t.charAt(1)) || t.charAt(1) == '.'))) {
@@ -206,7 +206,7 @@ static void decodeToken(const String& t, PostfixToken& tok, double& number, bool
     if (ft != 0) {
       tok.type = ft;
     } else {
-      runtimeError("Invalid expression token");
+      if (!preparing) runtimeError("Invalid expression token");
     }
   }
 }
@@ -241,15 +241,58 @@ struct CallLayout {
 };
 static_assert(sizeof(CallLayout) == sizeof(double), "Call layout must fit a literal");
 
-static void compilePostfix(const String& postfix, CompiledExpr& ce) {
+// Internal, RAM-only bytecode. Literals use native doubles. Symbol operands
+// reference the retained postfix spelling, never a previous runtime's slots.
+static bool symbolOp(uint8_t type) {
+  return type == PT_VAR || type == PT_GET1 || type == PT_GET2 || type == PT_GET3;
+}
+
+size_t encodeNumericPostfix(const String& postfix, uint8_t* out, size_t limit) {
+  if (!limit || postfix.length() > 255) return 0;
+  size_t used = 1;
+  uint8_t count = 0, literals = 0;
+  for (int start = 0; start < (int)postfix.length();) {
+    if (count == MAX_POSTFIX_TOKENS || used >= limit || postfix.charAt(start) == '@') return 0;
+    int end = postfix.indexOf(' ', start);
+    if (end < 0) end = postfix.length();
+    String word = postfix.substring(start,end);
+    if (!word.length() || word.length() != size_t(end-start)) return 0;
+    PostfixToken token{};
+    double number = 0;
+    if (word.startsWith("VAR_")) token.type = PT_VAR;
+    else if (word.startsWith("GET1_")) token.type = PT_GET1;
+    else if (word.startsWith("GET2_")) token.type = PT_GET2;
+    else if (word.startsWith("GET3_")) token.type = PT_GET3;
+    else decodeToken(word,token,number,true,true);
+    if (!token.type) return 0;
+    out[used++] = token.type;
+    if (symbolOp(token.type)) {
+      const int name = start + (token.type == PT_VAR ? 4 : 5);
+      if (name >= end || used+2 > limit) return 0;
+      out[used++] = uint8_t(name);
+      out[used++] = uint8_t(end);
+    } else if (token.type == PT_NUMBER) {
+      if (++literals > MAX_POSTFIX_TOKENS/2 || used+sizeof(number) > limit) return 0;
+      std::memcpy(out+used, &number, sizeof(number));
+      used += sizeof(number);
+    }
+    ++count;
+    start = end+1;
+  }
+  out[0] = count;
+  return count && used <= 255 ? used : 0;
+}
+
+static void compilePostfix(const String& postfix, CompiledExpr& ce, const uint8_t* code) {
   ce.compiled = false;
   ce.constant = true;
   ce.resultReady = false;
   ce.count = 0;
   int start = 0, literalCount = 0;
-  while (start < (int)postfix.length()) {
+  const int instructions = code ? *code++ : 0;
+  while (code ? ce.count < instructions : start < (int)postfix.length()) {
     if (ce.count == MAX_POSTFIX_TOKENS) return;
-    if (postfix.charAt(start) == '@') {
+    if (!code && postfix.charAt(start) == '@') {
       // A call is one operand, including spaces and nested parentheses.
       if (literalCount == MAX_POSTFIX_TOKENS / 2) return;
       const int open = postfix.indexOf('(', start + 1);
@@ -278,15 +321,27 @@ static void compilePostfix(const String& postfix, CompiledExpr& ce) {
       start = close + 2;
       continue;
     }
-    int end = postfix.indexOf(' ', start);
-    if (end < 0) end = postfix.length();
     double number = 0;
     PostfixToken& token = ce.tokens[ce.count];
-    decodeToken(postfix.substring(start, end), token, number, true);
+    if (code) {
+      token.type = *code++;
+      if (symbolOp(token.type)) {
+        const int begin = *code++;
+        const int end = *code++;
+        token.varIndex = findPostfixVariable(postfix.c_str()+begin, end-begin);
+      } else if (token.type == PT_NUMBER) {
+        std::memcpy(&number, code, sizeof(number));
+        code += sizeof(number);
+      }
+    } else {
+      int end = postfix.indexOf(' ', start);
+      if (end < 0) end = postfix.length();
+      decodeToken(postfix.substring(start, end), token, number, true);
+      start = end+1;
+    }
     // Resolve unknown names in evaluation order. Compilation cannot create
     // variables or report an array error ahead of an earlier failing token.
-    if ((token.type == PT_VAR || token.type == PT_GET1 || token.type == PT_GET2 ||
-         token.type == PT_GET3) && token.varIndex < 0) return;
+    if (symbolOp(token.type) && token.varIndex < 0) return;
     if (runtimeFailed) return;
     switch (token.type) {
       case PT_VAR: case PT_GET1: case PT_GET2: case PT_GET3:
@@ -305,7 +360,6 @@ static void compilePostfix(const String& postfix, CompiledExpr& ce) {
     if (token.type == PT_GET1 && ce.count && ce.tokens[ce.count-1].type == PT_VAR)
       ce.tokens[ce.count-1].type = PT_INDEXED_VAR;
     ++ce.count;
-    start = end + 1;
   }
   // Only reuse spare literal storage. Full expressions keep all their operands.
   if (literalCount == MAX_POSTFIX_TOKENS / 2) ce.constant = false;
@@ -712,7 +766,8 @@ static double evaluateNumeric(const String& expr, bool isRad) {
     idx = nextExpr;
     bool dynamic = false;
     String postfix;
-    if (programState != RUNNING || !precompiledPostfix(expr,postfix))
+    const uint8_t* code = nullptr;
+    if (programState != RUNNING || !precompiledPostfix(expr,postfix,&code))
       postfix = calculator.toPostfix(expr, &dynamic);
     if (runtimeFailed) return NAN;
     // Stream only a miss that would evict a live caller.
@@ -742,7 +797,7 @@ static double evaluateNumeric(const String& expr, bool isRad) {
     }
     const int slot = idx % MAX_COMPILED_EXPR;
     compiledOwner[slot] = idx;
-    compilePostfix(postfix, compiledExprs[slot]);
+    compilePostfix(postfix, compiledExprs[slot], code);
     if (runtimeFailed) {
       clearExprCache();
       return NAN;
